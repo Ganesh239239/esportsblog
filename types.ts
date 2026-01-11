@@ -22,6 +22,8 @@ export interface BlogPost {
   author: Author;
   date: string;
   readTime: string;
+  // Added optional game property to support new post creation
+  game?: string;
 }
 
 export interface AIStrategyRequest {
