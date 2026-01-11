@@ -4,7 +4,7 @@ import {
   X, Image as ImageIcon, Search, ChevronDown, Settings, Undo, Redo, Plus, AlignLeft,
   Type, Quote, List, Trash2, ArrowUp, ArrowDown, Bold, Italic, Link as LinkIcon,
   AlignCenter, Youtube, Video, MoreHorizontal, Layout, Minus, Move, Check, AlignRight,
-  Monitor, Tablet, Smartphone, Eye, ExternalLink, ChevronLeft, ChevronRight
+  Monitor, Tablet, Smartphone, Eye, ExternalLink, ChevronLeft, ChevronRight, Sparkles
 } from 'lucide-react';
 
 interface PostEditorProps {
@@ -387,7 +387,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                  <button 
                     key={item.type}
                     onClick={() => addBlock(item.type as BlockType, selectedBlockId || undefined)}
-                    className="flex flex-col items-center justify-center p-3 border border-slate-200 rounded hover:border-slate-800 hover:bg-slate-50 transition-all text-center h-20 group"
+                    className="flex flex-col items-center justify-center p-3 rounded-lg hover:bg-slate-100 transition-all text-center group bg-white border border-transparent hover:border-slate-200"
                  >
                      <item.icon className="text-slate-800 mb-2 group-hover:scale-110 transition-transform" size={24} strokeWidth={1.5} />
                      <span className="text-xs font-medium text-slate-700">{item.label}</span>
@@ -608,9 +608,27 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                       {/* BLOCK: PARAGRAPH */}
                                       {block.type === 'paragraph' && (
                                           <div className="relative">
+                                            {/* Placeholder */}
                                             {isSelected && !block.content && (
-                                                <span className="absolute top-0 left-0 text-slate-300 pointer-events-none text-lg select-none">Type / to choose a block</span>
+                                                <div className="absolute top-0 left-0 text-slate-300 pointer-events-none text-lg select-none flex items-center">
+                                                    <span>Type / to choose a block or // to use Content AI</span>
+                                                </div>
                                             )}
+                                            
+                                            {/* Inline Appender (Right Side) */}
+                                            {isSelected && !block.content && (
+                                                <button 
+                                                    className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 bg-black text-white rounded hover:bg-slate-800 transition-colors z-30"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setInserterOpen(true);
+                                                    }}
+                                                    title="Add block"
+                                                >
+                                                    <Plus size={16} strokeWidth={3} />
+                                                </button>
+                                            )}
+
                                             <textarea
                                                 ref={el => { blockRefs.current[block.id] = el; }}
                                                 value={block.content}
