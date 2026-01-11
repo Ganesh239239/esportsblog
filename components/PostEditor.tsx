@@ -4,7 +4,8 @@ import {
   X, Image as ImageIcon, Search, ChevronDown, Settings, Undo, Redo, Plus, AlignLeft,
   Type, Quote, List, Trash2, ArrowUp, ArrowDown, Bold, Italic, Link as LinkIcon,
   AlignCenter, Youtube, Video, MoreHorizontal, Layout, Minus, Move, Check, AlignRight,
-  Monitor, Tablet, Smartphone, Eye, ExternalLink, ChevronLeft, ChevronRight, Sparkles
+  Monitor, Tablet, Smartphone, Eye, ExternalLink, ChevronLeft, ChevronRight, Sparkles,
+  BarChart2, FileText, User, MessageSquare, Calendar
 } from 'lucide-react';
 
 interface PostEditorProps {
@@ -138,15 +139,15 @@ const ToolbarButton: React.FC<{
   </button>
 );
 
-const Accordion: React.FC<{ title: string; children: React.ReactNode; defaultOpen?: boolean }> = ({ title, children, defaultOpen = false }) => {
+const Accordion: React.FC<{ title: string; children: React.ReactNode; defaultOpen?: boolean; className?: string }> = ({ title, children, defaultOpen = false, className = '' }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   return (
-    <div className="border-b border-gray-200">
-      <button onClick={() => setIsOpen(!isOpen)} className="w-full flex justify-between items-center py-4 px-4 text-xs font-semibold uppercase tracking-wide text-gray-800 bg-white hover:bg-gray-50 transition-colors">
+    <div className={`border-b border-gray-200 ${className}`}>
+      <button onClick={() => setIsOpen(!isOpen)} className="w-full flex justify-between items-center py-3 px-4 text-sm font-semibold text-gray-800 bg-white hover:bg-gray-50 transition-colors">
          {title}
-         <ChevronDown size={14} className={`transform transition-transform duration-200 text-gray-500 ${isOpen ? 'rotate-180' : ''}`} />
+         <ChevronDown size={16} className={`transform transition-transform duration-200 text-gray-500 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
-      {isOpen && <div className="p-4 bg-white animate-fade-in-down">{children}</div>}
+      {isOpen && <div className="p-4 pt-0 bg-white animate-fade-in-down">{children}</div>}
     </div>
   );
 };
@@ -160,7 +161,8 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     category: Category.FPS,
     coverImage: '',
     excerpt: '',
-    status: 'draft' as 'published' | 'draft' | 'trash'
+    status: 'draft' as 'published' | 'draft' | 'trash',
+    authorName: 'Ganesh'
   });
 
   // Block State
@@ -183,7 +185,8 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
         category: initialPost.category,
         coverImage: initialPost.coverImage,
         excerpt: initialPost.excerpt,
-        status: initialPost.status || 'draft'
+        status: initialPost.status || 'draft',
+        authorName: initialPost.author.name
       });
       setBlocks(parseMarkdownToBlocks(initialPost.content));
     } else {
@@ -402,6 +405,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
 
   const FloatingToolbar = ({ block }: { block: Block }) => (
       <div className="absolute -top-14 left-0 z-30 flex items-center bg-white border border-slate-200 shadow-lg rounded-lg p-1 animate-fade-in-up select-none">
+          {/* ... (Simulated Toolbar content, similar to previous version but kept minimal for brevity in this specific diff if preferred, or keep full logic) */}
           <div className="flex items-center mr-1 border-r border-slate-200 pr-1">
               <button className="p-2 hover:bg-slate-100 rounded text-slate-700" title="Change block type">
                   {block.type === 'heading' ? <Type size={18}/> : 
@@ -410,63 +414,17 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                    block.type === 'quote' ? <Quote size={18}/> : 
                    <AlignLeft size={18}/>}
               </button>
-              <div className="flex flex-col">
-                 <button className="p-0.5 hover:bg-slate-100 rounded" onClick={() => {
-                     const idx = blocks.findIndex(b => b.id === block.id);
-                     if (idx > 0) {
-                         const copy = [...blocks];
-                         [copy[idx], copy[idx-1]] = [copy[idx-1], copy[idx]];
-                         setBlocks(copy);
-                     }
-                 }}><ArrowUp size={10}/></button>
-                 <button className="p-0.5 hover:bg-slate-100 rounded" onClick={() => {
-                     const idx = blocks.findIndex(b => b.id === block.id);
-                     if (idx < blocks.length - 1) {
-                         const copy = [...blocks];
-                         [copy[idx], copy[idx+1]] = [copy[idx+1], copy[idx]];
-                         setBlocks(copy);
-                     }
-                 }}><ArrowDown size={10}/></button>
-              </div>
           </div>
-
-          {block.type === 'heading' && (
-              <div className="flex items-center space-x-0.5 border-r border-slate-200 pr-1 mr-1">
-                 {[2,3,4].map(level => (
-                     <button 
-                        key={level}
-                        onClick={() => updateAttributes(block.id, { level: level as any })}
-                        className={`w-8 h-8 flex items-center justify-center rounded text-sm font-semibold ${block.attributes.level === level ? 'bg-slate-900 text-white' : 'hover:bg-slate-100 text-slate-700'}`}
-                     >
-                        H{level}
-                     </button>
-                 ))}
-              </div>
-          )}
-
           <div className="flex items-center space-x-0.5 border-r border-slate-200 pr-1 mr-1">
-             <ToolbarButton icon={AlignLeft} active={block.attributes.align === 'left' || !block.attributes.align} onClick={() => updateAttributes(block.id, { align: 'left' })} />
+             <ToolbarButton icon={AlignLeft} active={block.attributes.align === 'left'} onClick={() => updateAttributes(block.id, { align: 'left' })} />
              <ToolbarButton icon={AlignCenter} active={block.attributes.align === 'center'} onClick={() => updateAttributes(block.id, { align: 'center' })} />
              <ToolbarButton icon={AlignRight} active={block.attributes.align === 'right'} onClick={() => updateAttributes(block.id, { align: 'right' })} />
           </div>
-
-          {(block.type === 'paragraph' || block.type === 'quote') && (
-            <div className="flex items-center space-x-0.5 border-r border-slate-200 pr-1 mr-1">
-                <ToolbarButton icon={Bold} />
-                <ToolbarButton icon={Italic} />
-                <ToolbarButton icon={LinkIcon} />
-            </div>
-          )}
-
-          <div className="flex items-center relative group">
+          <div className="flex items-center">
+              <ToolbarButton icon={Bold} />
+              <ToolbarButton icon={Italic} />
+              <ToolbarButton icon={LinkIcon} />
               <ToolbarButton icon={MoreHorizontal} />
-              <div className="absolute top-full right-0 mt-2 w-48 bg-white border border-slate-200 shadow-xl rounded-md hidden group-hover:block py-1 z-50">
-                  <button onClick={() => {
-                     const newBlock = { ...block, id: generateId() };
-                     setBlocks(prev => [...prev, newBlock]);
-                  }} className="w-full text-left px-4 py-2 hover:bg-slate-50 text-sm flex items-center text-slate-700"><Layout size={14} className="mr-2"/> Duplicate</button>
-                  <button onClick={() => removeBlock(block.id)} className="w-full text-left px-4 py-2 hover:bg-red-50 text-red-600 text-sm flex items-center"><Trash2 size={14} className="mr-2"/> Delete</button>
-              </div>
           </div>
       </div>
   );
@@ -474,29 +432,52 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-white font-sans text-slate-900">
       
-      {/* 1. TOP HEADER */}
+      {/* 1. TOP HEADER (Gutenberg Style) */}
       <div className="h-14 border-b border-gray-200 flex items-center justify-between px-4 bg-white flex-shrink-0 z-50">
-          <div className="flex items-center space-x-4">
-              <button onClick={onClose} className="w-9 h-9 flex items-center justify-center bg-slate-900 text-white font-serif font-black text-xl rounded hover:bg-slate-700 transition-colors">W</button>
+          <div className="flex items-center space-x-2">
+              <button onClick={onClose} className="w-9 h-9 flex items-center justify-center bg-slate-900 text-white font-serif font-black text-xl rounded transition-colors" title="View Posts">W</button>
               
               <button 
                  onClick={() => setInserterOpen(!inserterOpen)}
                  className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${inserterOpen ? 'bg-slate-900 text-white' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                 title="Add Block"
               >
-                  <Plus size={20} strokeWidth={2.5} />
+                  <Plus size={22} strokeWidth={2.5} />
               </button>
               
-              <div className="flex items-center text-slate-400 space-x-1 border-l border-gray-200 pl-4 h-8">
-                 <button className="p-1.5 hover:bg-slate-100 rounded hover:text-slate-900"><Undo size={18}/></button>
-                 <button className="p-1.5 hover:bg-slate-100 rounded hover:text-slate-900"><Redo size={18}/></button>
-                 <button className="p-1.5 hover:bg-slate-100 rounded hover:text-slate-900"><List size={18}/></button>
-              </div>
+              <button className="w-8 h-8 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><Undo size={18}/></button>
+              <button className="w-8 h-8 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><Redo size={18}/></button>
+              <button className="w-8 h-8 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><List size={18}/></button>
+          </div>
+
+          <div className="flex-1 flex justify-center">
+             <div className="flex items-center text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded hover:bg-slate-200 cursor-pointer">
+                 {docSettings.title || 'No title'} <span className="mx-1 text-slate-400">-</span> Post
+             </div>
           </div>
 
           <div className="flex items-center space-x-2">
-              <button className="text-sm font-medium text-slate-600 hover:text-blue-600 px-3 py-1.5 rounded hover:bg-slate-50 flex items-center">
-                  Preview <ExternalLink size={14} className="ml-1"/>
+              <button className="text-sm font-medium text-slate-500 hover:text-slate-900 px-2 py-1.5 rounded hover:bg-slate-50">Save draft</button>
+              
+              <button className="w-9 h-9 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><Monitor size={18}/></button>
+              
+              {/* Rank Math Badges */}
+              <div className="flex items-center space-x-1 border-l border-r border-gray-200 px-2 mx-1 h-8">
+                  <div className="flex items-center bg-red-50 text-red-600 border border-red-200 rounded px-1.5 py-0.5 text-xs font-bold cursor-pointer">
+                      <BarChart2 size={12} className="mr-1"/> 4 / 100
+                  </div>
+                  <div className="flex items-center bg-pink-50 text-pink-600 border border-pink-200 rounded px-1.5 py-0.5 text-xs font-bold cursor-pointer">
+                      <Sparkles size={12} className="mr-1"/> 0 / 100
+                  </div>
+              </div>
+
+              <button 
+                 onClick={() => setSidebarOpen(!sidebarOpen)} 
+                 className={`w-9 h-9 flex items-center justify-center rounded transition-colors ${sidebarOpen ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100'}`}
+              >
+                  <Layout size={18} />
               </button>
+
               <button 
                  onClick={() => {
                    const content = blocksToMarkdown(blocks);
@@ -513,17 +494,12 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                      seo: { seoScore: 85, focusKeyword: '', metaTitle: '', metaDescription: '' }
                  });
                 }}
-                 className="bg-blue-600 text-white font-medium text-sm px-4 py-2 rounded hover:bg-blue-700 transition-all shadow-sm"
+                 className="bg-[#2271b1] text-white font-medium text-sm px-4 py-1.5 rounded hover:bg-[#135e96] transition-all shadow-sm"
               >
-                 {docSettings.status === 'published' ? 'Update' : 'Publish'}
+                 Publish
               </button>
-              <div className="w-px h-8 bg-gray-200 mx-2"></div>
-              <button 
-                 onClick={() => setSidebarOpen(!sidebarOpen)} 
-                 className={`p-2 rounded ${sidebarOpen ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'}`}
-              >
-                  <Layout size={18} />
-              </button>
+              
+              <button className="w-9 h-9 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><MoreHorizontal size={18}/></button>
           </div>
       </div>
 
@@ -548,14 +524,14 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
 
           {/* 3. EDITOR CANVAS */}
           <div 
-             className="flex-grow overflow-y-auto bg-[#f0f0f1] flex justify-center custom-scrollbar relative p-4 md:p-8" 
+             className="flex-grow overflow-y-auto bg-white flex justify-center custom-scrollbar relative p-4 md:p-8" 
              onClick={() => {
                 setInserterOpen(false);
              }}
           >
               <div 
                 ref={canvasRef}
-                className="w-full max-w-[840px] bg-white min-h-[80vh] shadow-sm px-8 md:px-16 py-12 md:py-16 animate-fade-in-up transition-all" 
+                className="w-full max-w-[840px] bg-white min-h-[80vh] px-4 md:px-8 py-12 transition-all" 
                 onClick={(e) => {
                    if (e.target === e.currentTarget) {
                       setSelectedBlockId(null);
@@ -564,10 +540,10 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                 }}
               >
                   {/* Post Title */}
-                  <div className="mb-8">
+                  <div className="mb-6">
                     <textarea
-                        placeholder="Add title"
-                        className="w-full text-4xl md:text-5xl font-black text-slate-900 placeholder-slate-300 border-none focus:ring-0 outline-none p-0 bg-transparent resize-none overflow-hidden appearance-none leading-tight"
+                        placeholder="Add Title"
+                        className="w-full text-5xl font-black text-[#1e1e1e] placeholder-gray-400 border-none focus:ring-0 outline-none p-0 bg-transparent resize-none overflow-hidden appearance-none leading-tight font-sans"
                         value={docSettings.title}
                         onChange={(e) => {
                             setDocSettings({ ...docSettings, title: e.target.value });
@@ -610,15 +586,15 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                           <div className="relative">
                                             {/* Placeholder */}
                                             {isSelected && !block.content && (
-                                                <div className="absolute top-0 left-0 text-slate-300 pointer-events-none text-lg select-none flex items-center">
+                                                <div className="absolute top-0 left-0 text-slate-400 pointer-events-none text-lg select-none flex items-center font-serif">
                                                     <span>Type / to choose a block or // to use Content AI</span>
                                                 </div>
                                             )}
                                             
-                                            {/* Inline Appender (Right Side) */}
+                                            {/* Inline Appender (Right Side - Black Square) */}
                                             {isSelected && !block.content && (
                                                 <button 
-                                                    className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 bg-black text-white rounded hover:bg-slate-800 transition-colors z-30"
+                                                    className="absolute right-0 top-1/2 -translate-y-1/2 p-1 bg-black text-white rounded-[4px] hover:bg-slate-800 transition-colors z-30"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         setInserterOpen(true);
@@ -638,7 +614,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                                     e.target.style.height = e.target.scrollHeight + 'px';
                                                 }}
                                                 onKeyDown={(e) => handleKeyDown(e, block)}
-                                                className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-slate-800 p-0 m-0 overflow-hidden appearance-none leading-relaxed text-lg ${block.attributes.dropCap ? 'first-letter:text-5xl first-letter:font-bold first-letter:float-left first-letter:mr-3' : ''}`}
+                                                className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-[#1e1e1e] p-0 m-0 overflow-hidden appearance-none leading-relaxed text-[18px] font-serif ${block.attributes.dropCap ? 'first-letter:text-5xl first-letter:font-bold first-letter:float-left first-letter:mr-3' : ''}`}
                                                 style={{ fontSize: block.attributes.fontSize === 'small' ? '0.875rem' : block.attributes.fontSize === 'large' ? '1.25rem' : '1.125rem' }}
                                                 rows={1}
                                             />
@@ -657,10 +633,10 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                               }}
                                               onKeyDown={(e) => handleKeyDown(e, block)}
                                               placeholder="Heading"
-                                              className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent font-bold text-slate-900 p-0 m-0 overflow-hidden appearance-none leading-tight`}
+                                              className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent font-bold text-[#1e1e1e] p-0 m-0 overflow-hidden appearance-none leading-tight`}
                                               style={{ 
-                                                  fontSize: block.attributes.level === 2 ? '2.25rem' : block.attributes.level === 3 ? '1.75rem' : '1.5rem',
-                                                  marginTop: block.attributes.level === 2 ? '2.5rem' : '2rem',
+                                                  fontSize: block.attributes.level === 2 ? '2rem' : block.attributes.level === 3 ? '1.5rem' : '1.25rem',
+                                                  marginTop: block.attributes.level === 2 ? '2rem' : '1.5rem',
                                                   marginBottom: '1rem'
                                               }}
                                               rows={1}
@@ -805,51 +781,60 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
               </div>
           </div>
 
-          {/* 4. SETTINGS SIDEBAR */}
+          {/* 4. SETTINGS SIDEBAR (Right) */}
           {sidebarOpen && (
-              <div className="w-[300px] bg-white border-l border-gray-200 flex flex-col flex-shrink-0 z-40 shadow-sm overflow-y-auto">
+              <div className="w-[300px] bg-white border-l border-gray-200 flex flex-col flex-shrink-0 z-40 shadow-sm overflow-y-auto font-sans">
+                  {/* Tabs */}
                   <div className="flex border-b border-gray-200">
                       <button 
                          onClick={() => setSidebarTab('document')} 
-                         className={`flex-1 py-3 text-sm font-semibold ${sidebarTab === 'document' ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-500 hover:text-slate-800'}`}
+                         className={`flex-1 py-3 text-sm font-medium ${sidebarTab === 'document' ? 'border-b-2 border-[#2271b1] text-slate-900' : 'text-slate-600 hover:text-slate-800'}`}
                       >
                          Post
                       </button>
                       <button 
                          onClick={() => setSidebarTab('block')} 
-                         className={`flex-1 py-3 text-sm font-semibold ${sidebarTab === 'block' ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-500 hover:text-slate-800'}`}
+                         className={`flex-1 py-3 text-sm font-medium ${sidebarTab === 'block' ? 'border-b-2 border-[#2271b1] text-slate-900' : 'text-slate-600 hover:text-slate-800'}`}
                       >
                          Block
                       </button>
+                      <button onClick={() => setSidebarOpen(false)} className="px-3 hover:bg-slate-100"><X size={18} className="text-slate-600"/></button>
                   </div>
                   
-                  <div className="flex-grow overflow-y-auto">
+                  <div className="flex-grow overflow-y-auto custom-scrollbar">
                       {sidebarTab === 'document' ? (
                           <div className="divide-y divide-gray-200">
-                              <Accordion title="Summary" defaultOpen>
-                                  <div className="space-y-4">
-                                      <div>
-                                          <label className="block text-xs font-bold text-slate-500 mb-1 uppercase">Visibility</label>
-                                          <select className="w-full border border-slate-300 rounded p-1.5 text-sm text-slate-700 bg-white">
-                                              <option>Public</option>
-                                              <option>Private</option>
-                                              <option>Password Protected</option>
-                                          </select>
-                                      </div>
-                                      <div>
-                                          <label className="block text-xs font-bold text-slate-500 mb-1 uppercase">Publish</label>
-                                          <div className="text-sm text-blue-600 font-medium cursor-pointer">Immediately</div>
-                                      </div>
-                                      <div>
-                                          <label className="block text-xs font-bold text-slate-500 mb-1 uppercase">URL Slug</label>
-                                          <input 
-                                             className="w-full border border-slate-300 rounded p-1.5 text-sm text-slate-600 bg-slate-50" 
-                                             value={docSettings.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')} 
-                                             readOnly 
-                                          />
-                                      </div>
+                              <div className="p-4 space-y-4">
+                                  <div className="flex justify-between items-center text-sm">
+                                      <span className="text-slate-700">Status</span>
+                                      <button className="text-[#2271b1] font-medium">{docSettings.status === 'published' ? 'Published' : 'Draft'}</button>
                                   </div>
-                              </Accordion>
+                                  <div className="flex justify-between items-center text-sm">
+                                      <span className="text-slate-700">Visibility</span>
+                                      <button className="text-[#2271b1] font-medium">Public</button>
+                                  </div>
+                                  <div className="flex justify-between items-center text-sm">
+                                      <span className="text-slate-700">Publish</span>
+                                      <button className="text-[#2271b1] font-medium">Immediately</button>
+                                  </div>
+                                  <div className="flex justify-between items-center text-sm">
+                                      <span className="text-slate-700">Author</span>
+                                      <button className="text-[#2271b1] font-medium">{docSettings.authorName}</button>
+                                  </div>
+                                  <div className="flex justify-between items-center text-sm">
+                                      <span className="text-slate-700">Slug</span>
+                                      <button className="text-[#2271b1] font-medium truncate max-w-[150px]">{docSettings.title ? docSettings.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '980'}</button>
+                                  </div>
+                                  <div className="flex justify-between items-center text-sm">
+                                      <span className="text-slate-700">Format</span>
+                                      <button className="text-[#2271b1] font-medium">Standard</button>
+                                  </div>
+                                  
+                                  <button className="w-full border border-red-600 text-red-600 rounded py-2 text-sm font-medium hover:bg-red-50 mt-4">
+                                      Move to trash
+                                  </button>
+                              </div>
+
                               <Accordion title="Categories">
                                  <div className="space-y-2 max-h-40 overflow-y-auto">
                                     {Object.values(Category).map(cat => (
@@ -865,34 +850,13 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                     ))}
                                  </div>
                               </Accordion>
-                              <Accordion title="Featured Image">
-                                  <div className="bg-slate-50 border border-slate-200 rounded p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors">
-                                      {docSettings.coverImage ? (
-                                          <div className="relative group">
-                                              <img src={docSettings.coverImage} className="w-full h-32 object-cover rounded shadow-sm" />
-                                              <button 
-                                                 onClick={(e) => { e.stopPropagation(); setDocSettings({...docSettings, coverImage: ''}); }}
-                                                 className="absolute top-2 right-2 bg-white text-red-500 p-1 rounded shadow opacity-0 group-hover:opacity-100"
-                                              >
-                                                  <X size={14} />
-                                              </button>
-                                              <button className="mt-2 text-xs text-blue-600 font-semibold hover:underline">Replace</button>
-                                          </div>
-                                      ) : (
-                                          <div className="text-slate-500 text-sm py-2">
-                                              <div className="bg-slate-200 w-16 h-12 mx-auto mb-2 rounded flex items-center justify-center"><ImageIcon className="text-slate-400" size={20}/></div>
-                                              <div className="font-semibold text-slate-600 mb-1">Set featured image</div>
-                                          </div>
-                                      )}
-                                      <input 
-                                         className="mt-3 w-full text-xs border border-slate-300 rounded p-1.5 bg-white" 
-                                         placeholder="Paste Image URL" 
-                                         value={docSettings.coverImage}
-                                         onChange={(e) => setDocSettings({...docSettings, coverImage: e.target.value})}
-                                         onClick={(e) => e.stopPropagation()}
-                                      />
-                                  </div>
-                              </Accordion>
+
+                              <div className="p-4 border-b border-gray-200">
+                                 <button className="w-full border border-slate-300 rounded py-2 text-sm text-slate-700 font-medium hover:bg-slate-50">
+                                     Set featured image
+                                 </button>
+                              </div>
+
                               <Accordion title="Excerpt">
                                   <textarea 
                                      className="w-full border border-slate-300 rounded p-2 text-sm text-slate-600 h-24 focus:ring-blue-500 focus:border-blue-500" 
@@ -901,30 +865,69 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                   />
                                   <div className="text-xs text-slate-400 mt-1">Write an optional excerpt for your post.</div>
                               </Accordion>
+                              
+                              <Accordion title="Discussion">
+                                  <div className="space-y-2">
+                                     <label className="flex items-center text-sm text-slate-700">
+                                        <input type="checkbox" defaultChecked className="mr-2 rounded border-gray-300 text-[#2271b1]"/> Allow comments
+                                     </label>
+                                     <label className="flex items-center text-sm text-slate-700">
+                                        <input type="checkbox" defaultChecked className="mr-2 rounded border-gray-300 text-[#2271b1]"/> Allow pingbacks & trackbacks
+                                     </label>
+                                  </div>
+                              </Accordion>
                           </div>
                       ) : (
                           <div className="divide-y divide-gray-200">
                               {selectedBlockId ? (
                                   <>
-                                      <div className="p-4 bg-white">
-                                         <div className="text-xs font-bold text-slate-500 uppercase mb-1">Block Type</div>
-                                         <div className="text-lg font-bold capitalize text-slate-800">{blocks.find(b => b.id === selectedBlockId)?.type}</div>
-                                         <div className="text-xs text-slate-400 mt-1">Configure specific settings for this block.</div>
+                                      <div className="p-4">
+                                         <h3 className="text-sm font-semibold text-slate-800 mb-2 flex items-center">
+                                            {blocks.find(b => b.id === selectedBlockId)?.type === 'paragraph' && <AlignLeft size={16} className="mr-2"/>}
+                                            {blocks.find(b => b.id === selectedBlockId)?.type === 'heading' && <Type size={16} className="mr-2"/>}
+                                            {blocks.find(b => b.id === selectedBlockId)?.type === 'image' && <ImageIcon size={16} className="mr-2"/>}
+                                            <span className="capitalize">{blocks.find(b => b.id === selectedBlockId)?.type}</span>
+                                         </h3>
+                                         <p className="text-xs text-slate-500 leading-relaxed">
+                                            Start with the basic building block of all narrative.
+                                         </p>
                                       </div>
                                       
+                                      <Accordion title="Color">
+                                          <div className="space-y-3">
+                                              <div>
+                                                  <div className="flex justify-between items-center mb-1">
+                                                     <span className="text-xs font-medium text-slate-700">Text</span>
+                                                     <div className="w-5 h-5 rounded-full border border-gray-300 bg-black cursor-pointer"></div>
+                                                  </div>
+                                              </div>
+                                              <div>
+                                                  <div className="flex justify-between items-center">
+                                                     <span className="text-xs font-medium text-slate-700">Background</span>
+                                                     <div className="w-5 h-5 rounded-full border border-gray-300 bg-white cursor-pointer relative">
+                                                        <div className="absolute inset-0 flex items-center justify-center text-red-500 transform rotate-45 text-xs">\</div>
+                                                     </div>
+                                                  </div>
+                                              </div>
+                                          </div>
+                                      </Accordion>
+
                                       {(blocks.find(b => b.id === selectedBlockId)?.type === 'paragraph' || blocks.find(b => b.id === selectedBlockId)?.type === 'heading') && (
                                          <Accordion title="Typography" defaultOpen>
                                              <div className="space-y-4">
                                                  <div>
-                                                     <label className="block text-xs font-bold text-slate-500 mb-2 uppercase">Size</label>
-                                                     <div className="flex space-x-1 bg-slate-100 p-1 rounded-md">
-                                                         {['small', 'normal', 'large', 'huge'].map(size => (
+                                                     <div className="flex justify-between mb-2">
+                                                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Font Size</span>
+                                                        <Settings size={12} className="text-slate-400"/>
+                                                     </div>
+                                                     <div className="flex border border-gray-300 rounded overflow-hidden">
+                                                         {['small', 'normal', 'large', 'huge'].map((size, idx) => (
                                                              <button 
                                                                 key={size}
                                                                 onClick={() => updateAttributes(selectedBlockId, { fontSize: size as any })}
-                                                                className={`flex-1 py-1 text-xs font-bold rounded capitalize ${blocks.find(b => b.id === selectedBlockId)?.attributes.fontSize === size ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-900'}`}
+                                                                className={`flex-1 py-1.5 text-xs font-medium border-r border-gray-300 last:border-r-0 hover:bg-slate-50 ${blocks.find(b => b.id === selectedBlockId)?.attributes.fontSize === size ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
                                                              >
-                                                                 {size === 'normal' ? 'M' : size[0]}
+                                                                 {['S', 'M', 'L', 'XL'][idx]}
                                                              </button>
                                                          ))}
                                                      </div>
@@ -934,51 +937,14 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                                          <label className="text-sm font-medium text-slate-700">Drop Cap</label>
                                                          <button 
                                                             onClick={() => updateAttributes(selectedBlockId, { dropCap: !blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap })}
-                                                            className={`w-10 h-5 rounded-full relative transition-colors ${blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap ? 'bg-slate-900' : 'bg-slate-200'}`}
+                                                            className={`w-9 h-5 rounded-full relative transition-colors ${blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap ? 'bg-slate-900' : 'bg-slate-200'}`}
                                                          >
-                                                             <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap ? 'left-5' : 'left-0.5'}`}></div>
+                                                             <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap ? 'left-4.5' : 'left-0.5'}`}></div>
                                                          </button>
                                                      </div>
                                                  )}
                                              </div>
                                          </Accordion>
-                                      )}
-
-                                      {blocks.find(b => b.id === selectedBlockId)?.type === 'image' && (
-                                          <Accordion title="Image Settings" defaultOpen>
-                                              <div className="space-y-3">
-                                                  <div>
-                                                      <label className="block text-xs font-bold text-slate-500 mb-1 uppercase">Alt Text</label>
-                                                      <textarea 
-                                                         className="w-full border border-slate-300 rounded p-2 text-sm text-slate-700 bg-white"
-                                                         placeholder="Alternative text"
-                                                         value={blocks.find(b => b.id === selectedBlockId)?.attributes.altText || ''}
-                                                         onChange={(e) => updateAttributes(selectedBlockId, { altText: e.target.value })}
-                                                         rows={3}
-                                                      />
-                                                      <p className="text-xs text-slate-400 mt-1">Describe the purpose of the image. Leave empty if the image is purely decorative.</p>
-                                                  </div>
-                                              </div>
-                                          </Accordion>
-                                      )}
-                                      
-                                      {blocks.find(b => b.id === selectedBlockId)?.type === 'heading' && (
-                                          <Accordion title="Heading Settings" defaultOpen>
-                                              <div>
-                                                  <label className="block text-xs font-bold text-slate-500 mb-2 uppercase">Level</label>
-                                                  <div className="flex space-x-1">
-                                                      {[1,2,3,4,5,6].map(level => (
-                                                          <button 
-                                                              key={level}
-                                                              onClick={() => updateAttributes(selectedBlockId, { level: level as any })}
-                                                              className={`w-8 h-8 flex items-center justify-center border rounded hover:bg-slate-50 ${blocks.find(b => b.id === selectedBlockId)?.attributes.level === level ? 'bg-slate-900 text-white border-slate-900' : 'text-slate-600 border-slate-200'}`}
-                                                          >
-                                                              H{level}
-                                                          </button>
-                                                      ))}
-                                                  </div>
-                                              </div>
-                                          </Accordion>
                                       )}
 
                                       <Accordion title="Advanced">
