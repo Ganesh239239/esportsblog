@@ -24,10 +24,10 @@ export const AdminLogin: React.FC<{ onLogin: () => void }> = ({ onLogin }) => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (username === 'admin' && password === 'admin') {
+    if (username === 'Ganesh' && password === 'Ganesh239') {
       onLogin();
     } else {
-      setError('Invalid credentials. Try "admin" / "admin".');
+      setError('Invalid credentials.');
     }
   };
 
