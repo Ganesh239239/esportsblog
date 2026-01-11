@@ -12,6 +12,13 @@ export interface Author {
   role: string;
 }
 
+export interface SeoSettings {
+  focusKeyword: string;
+  metaTitle: string;
+  metaDescription: string;
+  seoScore: number;
+}
+
 export interface BlogPost {
   id: string;
   title: string;
@@ -24,6 +31,9 @@ export interface BlogPost {
   readTime: string;
   // Added optional game property to support new post creation
   game?: string;
+  // SEO Data
+  seo?: SeoSettings;
+  status?: 'published' | 'draft' | 'trash';
 }
 
 export interface AIStrategyRequest {

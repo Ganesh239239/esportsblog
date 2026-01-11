@@ -3,7 +3,8 @@ import { BlogPost, Category } from '../types';
 import { Button } from './Button';
 import { 
   LayoutDashboard, FileText, Settings, Users, Image as ImageIcon, 
-  LogOut, Plus, Edit, Trash2, Search, ExternalLink, ShieldCheck, Lock
+  LogOut, Plus, Edit, Trash2, Search, ExternalLink, ShieldCheck, Lock,
+  MessageSquare, PaintBucket, Box, Wrench, Menu
 } from 'lucide-react';
 
 interface AdminProps {
@@ -77,8 +78,9 @@ export const AdminLogin: React.FC<{ onLogin: () => void }> = ({ onLogin }) => {
 export const AdminPanel: React.FC<AdminProps> = ({ 
   isAuthenticated, onLogin, onLogout, posts, onEditPost, onDeletePost, onCreatePost 
 }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'posts'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'posts' | 'media' | 'comments' | 'users'>('dashboard');
   const [searchTerm, setSearchTerm] = useState('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   if (!isAuthenticated) return <AdminLogin onLogin={onLogin} />;
 
@@ -88,99 +90,132 @@ export const AdminPanel: React.FC<AdminProps> = ({
   const totalViews = posts.length * 1250 + 4500; // Fake stats
   const totalComments = posts.length * 45; // Fake stats
 
+  const MenuItem = ({ id, label, icon: Icon, active }: any) => (
+    <button 
+      onClick={() => setActiveTab(id)}
+      className={`w-full flex items-center px-4 py-3 text-sm font-medium transition-colors border-l-4 ${active 
+        ? 'bg-slate-800 text-esports-accent border-esports-accent' 
+        : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+    >
+      <Icon size={18} className="mr-3 flex-shrink-0" /> 
+      {!sidebarCollapsed && <span>{label}</span>}
+    </button>
+  );
+
   return (
     <div className="min-h-screen bg-slate-950 flex font-sans text-slate-100">
       
       {/* Sidebar */}
-      <aside className="w-64 bg-slate-900 border-r border-slate-800 flex-shrink-0 hidden md:flex flex-col">
-        <div className="h-16 flex items-center px-6 border-b border-slate-800">
-           <ShieldCheck className="text-esports-accent mr-3" />
-           <span className="font-bold text-lg tracking-tight">MetaShift Admin</span>
+      <aside className={`${sidebarCollapsed ? 'w-16' : 'w-64'} bg-[#1e1e1e] border-r border-slate-800 flex-shrink-0 flex flex-col transition-all duration-300`}>
+        <div className="h-16 flex items-center px-4 border-b border-slate-800">
+           <ShieldCheck className="text-esports-accent mr-3 flex-shrink-0" />
+           {!sidebarCollapsed && <span className="font-bold text-lg tracking-tight">WP Admin</span>}
         </div>
         
-        <nav className="p-4 space-y-1 flex-grow">
-          <button 
-            onClick={() => setActiveTab('dashboard')}
-            className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${activeTab === 'dashboard' ? 'bg-esports-accent text-esports-dark' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
-          >
-            <LayoutDashboard size={18} className="mr-3" /> Dashboard
-          </button>
-          <button 
-            onClick={() => setActiveTab('posts')}
-            className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${activeTab === 'posts' ? 'bg-esports-accent text-esports-dark' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
-          >
-            <FileText size={18} className="mr-3" /> Posts
-          </button>
-          <button className="w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors">
-            <ImageIcon size={18} className="mr-3" /> Media
-          </button>
-           <button className="w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors">
-            <Users size={18} className="mr-3" /> Users
-          </button>
-           <button className="w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors">
-            <Settings size={18} className="mr-3" /> Settings
-          </button>
+        <nav className="flex-grow overflow-y-auto custom-scrollbar py-2">
+          <MenuItem id="dashboard" label="Dashboard" icon={LayoutDashboard} active={activeTab === 'dashboard'} />
+          <div className="my-2 border-t border-slate-800"></div>
+          <MenuItem id="posts" label="Posts" icon={FileText} active={activeTab === 'posts'} />
+          <MenuItem id="media" label="Media" icon={ImageIcon} active={activeTab === 'media'} />
+          <MenuItem id="pages" label="Pages" icon={FileText} active={false} />
+          <MenuItem id="comments" label="Comments" icon={MessageSquare} active={activeTab === 'comments'} />
+          <div className="my-2 border-t border-slate-800"></div>
+          <MenuItem id="appearance" label="Appearance" icon={PaintBucket} active={false} />
+          <MenuItem id="plugins" label="Plugins" icon={Box} active={false} />
+          <MenuItem id="users" label="Users" icon={Users} active={activeTab === 'users'} />
+          <MenuItem id="tools" label="Tools" icon={Wrench} active={false} />
+          <MenuItem id="settings" label="Settings" icon={Settings} active={false} />
         </nav>
 
-        <div className="p-4 border-t border-slate-800">
-          <button onClick={onLogout} className="w-full flex items-center px-4 py-2 text-sm font-medium text-red-400 hover:bg-red-900/20 rounded-lg transition-colors">
-            <LogOut size={18} className="mr-3" /> Sign Out
-          </button>
+        <div className="p-2 border-t border-slate-800">
+           <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="w-full flex justify-center p-2 text-slate-500 hover:bg-slate-800 rounded">
+             <Menu size={20} />
+           </button>
+           {!sidebarCollapsed && (
+             <button onClick={onLogout} className="w-full flex items-center px-4 py-2 mt-2 text-sm font-medium text-red-400 hover:bg-red-900/20 rounded-lg transition-colors">
+               <LogOut size={18} className="mr-3" /> Sign Out
+             </button>
+           )}
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-grow flex flex-col h-screen overflow-hidden">
+      <main className="flex-grow flex flex-col h-screen overflow-hidden bg-[#f0f0f1]">
         {/* Topbar */}
-        <header className="h-16 bg-slate-900/50 backdrop-blur-md border-b border-slate-800 flex items-center justify-between px-8">
-           <h1 className="text-xl font-bold text-white capitalize">{activeTab}</h1>
+        <header className="h-12 bg-[#1e1e1e] border-b border-slate-800 flex items-center justify-between px-6 text-slate-300">
            <div className="flex items-center space-x-4">
-              <a href="/" className="flex items-center text-sm text-esports-accent hover:text-white transition-colors">
-                 Visit Site <ExternalLink size={14} className="ml-1" />
+              <span className="font-bold text-sm text-white capitalize">{activeTab}</span>
+              <a href="/" target="_blank" className="flex items-center text-xs text-esports-accent hover:text-white transition-colors">
+                 <ExternalLink size={12} className="mr-1" /> Visit Site
               </a>
-              <div className="h-8 w-8 rounded-full bg-esports-secondary/20 border border-esports-secondary/50 flex items-center justify-center text-esports-secondary font-bold">
-                A
+              <div className="flex items-center space-x-1 text-xs text-slate-400">
+                 <MessageSquare size={12}/> <span>{Math.floor(Math.random() * 10)}</span>
               </div>
+              <div className="flex items-center space-x-1 text-xs text-slate-400">
+                 <Plus size={12}/> <span>New</span>
+              </div>
+           </div>
+           <div className="flex items-center space-x-3">
+              <span className="text-xs text-slate-400">Howdy, Ganesh</span>
+              <img src="https://randomuser.me/api/portraits/men/10.jpg" className="w-6 h-6 rounded-full border border-slate-600" />
            </div>
         </header>
 
-        <div className="flex-grow overflow-auto p-8">
+        <div className="flex-grow overflow-auto p-6 text-slate-800">
           
           {/* DASHBOARD VIEW */}
           {activeTab === 'dashboard' && (
-            <div className="space-y-8 animate-fade-in-up">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-esports-card border border-slate-700 p-6 rounded-xl">
-                  <div className="flex items-center justify-between mb-4">
-                     <h3 className="text-slate-400 text-sm font-bold uppercase tracking-wider">Total Posts</h3>
-                     <FileText className="text-esports-accent" />
-                  </div>
-                  <p className="text-4xl font-black text-white">{posts.length}</p>
-                </div>
-                <div className="bg-esports-card border border-slate-700 p-6 rounded-xl">
-                  <div className="flex items-center justify-between mb-4">
-                     <h3 className="text-slate-400 text-sm font-bold uppercase tracking-wider">Total Views</h3>
-                     <LayoutDashboard className="text-esports-secondary" />
-                  </div>
-                  <p className="text-4xl font-black text-white">{totalViews.toLocaleString()}</p>
-                </div>
-                 <div className="bg-esports-card border border-slate-700 p-6 rounded-xl">
-                  <div className="flex items-center justify-between mb-4">
-                     <h3 className="text-slate-400 text-sm font-bold uppercase tracking-wider">Comments</h3>
-                     <Users className="text-green-500" />
-                  </div>
-                  <p className="text-4xl font-black text-white">{totalComments.toLocaleString()}</p>
-                </div>
-              </div>
+            <div className="space-y-6 animate-fade-in-up">
+              <h2 className="text-2xl font-light text-slate-800 mb-4">Dashboard</h2>
+              
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                 {/* At a Glance */}
+                 <div className="col-span-1 md:col-span-2 bg-white border border-slate-300 p-0 shadow-sm">
+                    <div className="px-4 py-3 border-b border-slate-200 font-bold text-sm">At a Glance</div>
+                    <div className="p-4 grid grid-cols-2 gap-4 text-sm">
+                       <div className="flex items-center text-slate-600"><FileText size={16} className="mr-2 text-slate-400"/> {posts.length} Posts</div>
+                       <div className="flex items-center text-slate-600"><MessageSquare size={16} className="mr-2 text-slate-400"/> {totalComments} Comments</div>
+                       <div className="flex items-center text-slate-600"><FileText size={16} className="mr-2 text-slate-400"/> 12 Pages</div>
+                    </div>
+                    <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500">
+                       Running MetaShift v2.1
+                    </div>
+                 </div>
 
-              <div className="bg-esports-card border border-slate-700 rounded-xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-700 bg-slate-900/50">
-                  <h3 className="font-bold text-white">Quick Draft</h3>
-                </div>
-                <div className="p-6">
-                   <p className="text-slate-400 text-sm mb-4">Start writing a new post right here.</p>
-                   <Button onClick={onCreatePost} icon={<Plus size={16}/>}>New Article</Button>
-                </div>
+                 {/* Quick Draft */}
+                 <div className="col-span-1 md:col-span-2 bg-white border border-slate-300 p-0 shadow-sm">
+                    <div className="px-4 py-3 border-b border-slate-200 font-bold text-sm">Quick Draft</div>
+                    <div className="p-4 space-y-3">
+                       <input className="w-full border border-slate-300 p-2 text-sm rounded focus:border-blue-500 focus:outline-none" placeholder="Title"/>
+                       <textarea className="w-full border border-slate-300 p-2 text-sm rounded focus:border-blue-500 focus:outline-none" rows={3} placeholder="What's on your mind?"/>
+                       <Button size="sm" onClick={onCreatePost}>Save Draft</Button>
+                    </div>
+                 </div>
+
+                 {/* SEO Overview (RankMath style widget) */}
+                 <div className="col-span-1 md:col-span-4 bg-white border border-slate-300 p-0 shadow-sm">
+                    <div className="px-4 py-3 border-b border-slate-200 font-bold text-sm flex items-center">
+                       <div className="w-3 h-3 bg-esports-secondary rounded-full mr-2"></div> RankMath SEO Overview
+                    </div>
+                    <div className="p-6 grid grid-cols-1 md:grid-cols-4 gap-6 text-center">
+                       <div>
+                          <div className="text-3xl font-bold text-green-500">85</div>
+                          <div className="text-xs text-slate-500 uppercase tracking-wide mt-1">Overall Score</div>
+                       </div>
+                       <div>
+                          <div className="text-3xl font-bold text-slate-700">{posts.length}</div>
+                          <div className="text-xs text-slate-500 uppercase tracking-wide mt-1">Posts Analyzed</div>
+                       </div>
+                       <div>
+                          <div className="text-3xl font-bold text-slate-700">12</div>
+                          <div className="text-xs text-slate-500 uppercase tracking-wide mt-1">Good Scores</div>
+                       </div>
+                       <div>
+                          <div className="text-3xl font-bold text-red-500">3</div>
+                          <div className="text-xs text-slate-500 uppercase tracking-wide mt-1">Needs Improvement</div>
+                       </div>
+                    </div>
+                 </div>
               </div>
             </div>
           )}
@@ -188,70 +223,79 @@ export const AdminPanel: React.FC<AdminProps> = ({
           {/* POSTS VIEW */}
           {activeTab === 'posts' && (
              <div className="animate-fade-in-up">
-                <div className="flex justify-between items-center mb-6">
-                   <div className="relative">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500" size={16} />
-                      <input 
-                        type="text" 
-                        placeholder="Search posts..." 
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="bg-slate-900 border border-slate-700 rounded-lg pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-esports-accent w-64"
-                      />
-                   </div>
-                   <Button onClick={onCreatePost} icon={<Plus size={16}/>}>Add New</Button>
+                <div className="flex justify-between items-center mb-4">
+                   <h2 className="text-2xl font-light text-slate-800">Posts</h2>
+                   <Button onClick={onCreatePost} size="sm" icon={<Plus size={16}/>}>Add New</Button>
                 </div>
 
-                <div className="bg-esports-card border border-slate-700 rounded-xl overflow-hidden shadow-lg">
-                   <table className="w-full text-left text-sm text-slate-400">
-                      <thead className="bg-slate-900 text-slate-200 uppercase font-bold text-xs tracking-wider">
+                <div className="bg-white border border-slate-300 shadow-sm">
+                   <div className="p-3 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                      <div className="text-xs space-x-2 text-slate-600">
+                         <span className="font-bold text-black">All ({posts.length})</span> | 
+                         <span className="text-blue-600 hover:underline cursor-pointer">Published ({posts.length - 1})</span> |
+                         <span className="text-blue-600 hover:underline cursor-pointer">Drafts (1)</span>
+                      </div>
+                      <div className="relative">
+                         <input 
+                           type="text" 
+                           placeholder="Search Posts"
+                           value={searchTerm}
+                           onChange={(e) => setSearchTerm(e.target.value)}
+                           className="border border-slate-300 rounded px-2 py-1 text-sm focus:border-blue-500 focus:outline-none"
+                         />
+                         <button className="ml-2 border border-slate-300 px-2 py-1 text-sm bg-white rounded hover:bg-slate-50">Search</button>
+                      </div>
+                   </div>
+
+                   <table className="w-full text-left text-sm text-slate-600">
+                      <thead className="bg-white border-b border-slate-200">
                          <tr>
-                            <th className="px-6 py-4">Title</th>
-                            <th className="px-6 py-4">Author</th>
-                            <th className="px-6 py-4">Category</th>
-                            <th className="px-6 py-4">Date</th>
-                            <th className="px-6 py-4 text-right">Actions</th>
+                            <th className="px-4 py-3 w-8"><input type="checkbox"/></th>
+                            <th className="px-4 py-3 font-bold text-black">Title</th>
+                            <th className="px-4 py-3 font-bold text-black">Author</th>
+                            <th className="px-4 py-3 font-bold text-black">Categories</th>
+                            <th className="px-4 py-3 font-bold text-black text-center">SEO</th>
+                            <th className="px-4 py-3 font-bold text-black">Date</th>
                          </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-700">
+                      <tbody className="divide-y divide-slate-100">
                          {filteredPosts.map(post => (
-                            <tr key={post.id} className="hover:bg-slate-800/50 transition-colors">
-                               <td className="px-6 py-4 font-medium text-white">
-                                  {post.title}
-                                  {/* Mobile only actions could go here */}
+                            <tr key={post.id} className="hover:bg-slate-50 transition-colors group">
+                               <td className="px-4 py-3"><input type="checkbox"/></td>
+                               <td className="px-4 py-3">
+                                  <div className="font-bold text-blue-600 mb-1">{post.title} {post.status === 'draft' && <span className="text-slate-400 font-normal">— Draft</span>}</div>
+                                  <div className="text-xs text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity space-x-2">
+                                     <button onClick={() => onEditPost(post)} className="text-blue-600 hover:underline">Edit</button> | 
+                                     <button className="text-blue-600 hover:underline">Quick Edit</button> | 
+                                     <button onClick={() => onDeletePost(post.id)} className="text-red-600 hover:underline">Trash</button> | 
+                                     <button className="text-blue-600 hover:underline">View</button>
+                                  </div>
                                </td>
-                               <td className="px-6 py-4 flex items-center">
-                                  <img src={post.author.avatar} className="w-6 h-6 rounded-full mr-2" alt=""/>
-                                  {post.author.name}
+                               <td className="px-4 py-3">{post.author.name}</td>
+                               <td className="px-4 py-3">{post.category}</td>
+                               <td className="px-4 py-3 text-center">
+                                  <div className={`inline-block w-3 h-3 rounded-full ${!post.seo || post.seo.seoScore < 50 ? 'bg-red-500' : post.seo.seoScore < 80 ? 'bg-yellow-500' : 'bg-green-500'}`} title={`Score: ${post.seo?.seoScore || 0}`}></div>
                                </td>
-                               <td className="px-6 py-4">
-                                  <span className="bg-slate-800 text-esports-accent px-2 py-1 rounded text-xs font-bold border border-slate-700">
-                                     {post.category}
-                                  </span>
-                               </td>
-                               <td className="px-6 py-4">{post.date}</td>
-                               <td className="px-6 py-4 text-right space-x-2">
-                                  <button onClick={() => onEditPost(post)} className="text-blue-400 hover:text-blue-300 p-1 hover:bg-blue-400/10 rounded transition-colors" title="Edit">
-                                     <Edit size={16} />
-                                  </button>
-                                  <button onClick={() => onDeletePost(post.id)} className="text-red-400 hover:text-red-300 p-1 hover:bg-red-400/10 rounded transition-colors" title="Delete">
-                                     <Trash2 size={16} />
-                                  </button>
+                               <td className="px-4 py-3">
+                                  <div className="text-slate-500">Published</div>
+                                  <div>{post.date}</div>
                                </td>
                             </tr>
                          ))}
-                         {filteredPosts.length === 0 && (
-                            <tr>
-                               <td colSpan={5} className="px-6 py-8 text-center text-slate-500">
-                                  No posts found matching your search.
-                               </td>
-                            </tr>
-                         )}
                       </tbody>
                    </table>
                 </div>
              </div>
           )}
+
+           {/* PLACEHOLDER FOR OTHER TABS */}
+           {activeTab !== 'dashboard' && activeTab !== 'posts' && (
+              <div className="flex flex-col items-center justify-center h-full text-slate-400">
+                 <Wrench size={48} className="mb-4 text-slate-300"/>
+                 <h2 className="text-xl font-light text-slate-600">Under Construction</h2>
+                 <p>The {activeTab} module is currently being built.</p>
+              </div>
+           )}
 
         </div>
       </main>
