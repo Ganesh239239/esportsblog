@@ -5,7 +5,8 @@ import { Button } from './components/Button';
 import { AIStrategy } from './components/AIStrategy';
 import { 
   Menu, X, Search, Github, Twitter, Youtube, 
-  Gamepad2, Cpu, Trophy, ChevronLeft, Calendar, Star, TrendingUp
+  Gamepad2, Cpu, Trophy, ChevronLeft, Calendar, Star, TrendingUp,
+  Radio, Flame, Mail
 } from 'lucide-react';
 
 // --- MOCK DATA ---
@@ -376,26 +377,91 @@ const App: React.FC = () => {
           </div>
         )}
 
-        {/* Grid */}
+        {/* Two-Column Layout for Main Content & Sidebar */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-          <div className="flex items-center mb-8">
-            <TrendingUp className="text-esports-accent mr-2" />
-            <h2 className="text-xl font-bold text-white uppercase tracking-wider">
-              {selectedCategory === 'All' ? 'Latest Guides' : `${selectedCategory} Guides`}
-            </h2>
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-12">
+            
+            {/* Main Content Column */}
+            <div className="lg:col-span-3">
+              <div className="flex items-center mb-8">
+                <TrendingUp className="text-esports-accent mr-2" />
+                <h2 className="text-xl font-bold text-white uppercase tracking-wider">
+                  {selectedCategory === 'All' ? 'Latest Guides' : `${selectedCategory} Guides`}
+                </h2>
+              </div>
+              
+              {gridPosts.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  {gridPosts.map(post => (
+                    <PostCard key={post.id} post={post} onClick={handlePostClick} />
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-20 bg-slate-800/50 rounded-xl border border-dashed border-slate-700">
+                  <p className="text-slate-400 text-lg">No guides found in this category.</p>
+                </div>
+              )}
+            </div>
+
+            {/* Sidebar Column */}
+            <div className="hidden lg:block space-y-8">
+               {/* Upcoming Matches Widget */}
+               <div className="bg-esports-card border border-slate-700 rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-4">
+                     <h3 className="font-bold text-white flex items-center">
+                        <Radio size={18} className="text-red-500 mr-2 animate-pulse" /> Live Matches
+                     </h3>
+                     <span className="text-xs text-slate-400 hover:text-white cursor-pointer">View All</span>
+                  </div>
+                  <div className="space-y-4">
+                     {[
+                        { game: 'Valorant', t1: 'SEN', t2: 'NRG', time: 'LIVE', score: '1-1' },
+                        { game: 'LoL', t1: 'T1', t2: 'GEN', time: '14:00', score: 'vs' },
+                        { game: 'CS2', t1: 'FaZe', t2: 'Navi', time: '16:30', score: 'vs' }
+                     ].map((match, i) => (
+                        <div key={i} className="flex items-center justify-between text-sm p-3 bg-slate-900/50 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+                           <div className="flex flex-col">
+                              <span className="text-xs text-esports-muted font-bold mb-1">{match.game}</span>
+                              <span className="text-white font-semibold">{match.t1} vs {match.t2}</span>
+                           </div>
+                           <div className={`px-2 py-1 rounded text-xs font-bold ${match.time === 'LIVE' ? 'bg-red-500/20 text-red-500' : 'bg-slate-700 text-slate-300'}`}>
+                              {match.time === 'LIVE' ? match.score : match.time}
+                           </div>
+                        </div>
+                     ))}
+                  </div>
+               </div>
+
+               {/* Trending Topics */}
+               <div className="bg-esports-card border border-slate-700 rounded-xl p-6">
+                  <h3 className="font-bold text-white mb-4 flex items-center">
+                    <Flame size={18} className="text-orange-500 mr-2" /> Trending Now
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                     {['#Worlds2024', '#VCTAmericas', '#CS2Major', 'Patch 7.35', 'Iso Buffs', 'Arcane S2'].map(tag => (
+                        <span key={tag} className="text-xs bg-slate-800 text-slate-300 px-3 py-1.5 rounded-full hover:bg-esports-accent/20 hover:text-esports-accent cursor-pointer transition-colors">
+                           {tag}
+                        </span>
+                     ))}
+                  </div>
+               </div>
+
+               {/* Newsletter Widget */}
+               <div className="bg-gradient-to-br from-esports-secondary/20 to-blue-600/10 border border-esports-secondary/30 rounded-xl p-6 relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-24 h-24 bg-esports-secondary/20 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
+                  <Mail className="text-esports-secondary mb-3" size={24} />
+                  <h3 className="font-bold text-white mb-2">Weekly Meta Report</h3>
+                  <p className="text-xs text-slate-400 mb-4">Get the latest builds and strats delivered to your inbox every Friday.</p>
+                  <div className="flex gap-2">
+                     <input type="email" placeholder="Email" className="bg-slate-900 border border-slate-700 text-white text-xs rounded px-3 py-2 w-full focus:outline-none focus:border-esports-secondary" />
+                     <button className="bg-esports-secondary hover:bg-purple-600 text-white rounded px-3 py-2 flex items-center justify-center">
+                        <ChevronLeft size={14} className="rotate-180" />
+                     </button>
+                  </div>
+               </div>
+            </div>
+
           </div>
-          
-          {gridPosts.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {gridPosts.map(post => (
-                <PostCard key={post.id} post={post} onClick={handlePostClick} />
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-20 bg-slate-800/50 rounded-xl border border-dashed border-slate-700">
-              <p className="text-slate-400 text-lg">No guides found in this category.</p>
-            </div>
-          )}
         </div>
       </main>
     );
