@@ -4,7 +4,7 @@ import { Button } from './Button';
 import { 
   LayoutDashboard, FileText, Settings, Users, Image as ImageIcon, 
   LogOut, Plus, Edit, Trash2, Search, ExternalLink, ShieldCheck, Lock,
-  MessageSquare, PaintBucket, Box, Wrench, Menu
+  MessageSquare, PaintBucket, Box, Wrench, Menu, X
 } from 'lucide-react';
 
 interface AdminProps {
@@ -81,6 +81,7 @@ export const AdminPanel: React.FC<AdminProps> = ({
   const [activeTab, setActiveTab] = useState<'dashboard' | 'posts' | 'media' | 'comments' | 'users'>('dashboard');
   const [searchTerm, setSearchTerm] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   if (!isAuthenticated) return <AdminLogin onLogin={onLogin} />;
 
@@ -92,7 +93,7 @@ export const AdminPanel: React.FC<AdminProps> = ({
 
   const MenuItem = ({ id, label, icon: Icon, active }: any) => (
     <button 
-      onClick={() => setActiveTab(id)}
+      onClick={() => { setActiveTab(id); setMobileSidebarOpen(false); }}
       className={`w-full flex items-center px-4 py-3 text-sm font-medium transition-colors border-l-4 ${active 
         ? 'bg-slate-800 text-esports-accent border-esports-accent' 
         : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-white'}`}
@@ -103,13 +104,25 @@ export const AdminPanel: React.FC<AdminProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 flex font-sans text-slate-100">
+    <div className="min-h-screen bg-slate-950 flex font-sans text-slate-100 relative">
       
+      {/* Mobile Sidebar Overlay */}
+      {mobileSidebarOpen && (
+        <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setMobileSidebarOpen(false)}></div>
+      )}
+
       {/* Sidebar */}
-      <aside className={`${sidebarCollapsed ? 'w-16' : 'w-64'} bg-[#1e1e1e] border-r border-slate-800 flex-shrink-0 flex flex-col transition-all duration-300`}>
-        <div className="h-16 flex items-center px-4 border-b border-slate-800">
-           <ShieldCheck className="text-esports-accent mr-3 flex-shrink-0" />
-           {!sidebarCollapsed && <span className="font-bold text-lg tracking-tight">WP Admin</span>}
+      <aside className={`
+          fixed md:relative z-50 h-full bg-[#1e1e1e] border-r border-slate-800 flex flex-col transition-all duration-300
+          ${mobileSidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full md:translate-x-0'}
+          ${sidebarCollapsed && !mobileSidebarOpen ? 'md:w-16' : 'md:w-64'}
+      `}>
+        <div className="h-16 flex items-center px-4 border-b border-slate-800 justify-between">
+           <div className="flex items-center">
+             <ShieldCheck className="text-esports-accent mr-3 flex-shrink-0" />
+             {(!sidebarCollapsed || mobileSidebarOpen) && <span className="font-bold text-lg tracking-tight">WP Admin</span>}
+           </div>
+           {mobileSidebarOpen && <button onClick={() => setMobileSidebarOpen(false)}><X size={20} className="text-slate-400"/></button>}
         </div>
         
         <nav className="flex-grow overflow-y-auto custom-scrollbar py-2">
@@ -127,7 +140,7 @@ export const AdminPanel: React.FC<AdminProps> = ({
           <MenuItem id="settings" label="Settings" icon={Settings} active={false} />
         </nav>
 
-        <div className="p-2 border-t border-slate-800">
+        <div className="p-2 border-t border-slate-800 hidden md:block">
            <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="w-full flex justify-center p-2 text-slate-500 hover:bg-slate-800 rounded">
              <Menu size={20} />
            </button>
@@ -137,31 +150,43 @@ export const AdminPanel: React.FC<AdminProps> = ({
              </button>
            )}
         </div>
+        
+        {/* Mobile Sign Out */}
+        <div className="p-4 border-t border-slate-800 md:hidden">
+            <button onClick={onLogout} className="w-full flex items-center px-4 py-2 text-sm font-medium text-red-400 hover:bg-red-900/20 rounded-lg transition-colors">
+               <LogOut size={18} className="mr-3" /> Sign Out
+            </button>
+        </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-grow flex flex-col h-screen overflow-hidden bg-[#f0f0f1]">
+      <main className="flex-grow flex flex-col h-screen overflow-hidden bg-[#f0f0f1] w-full">
         {/* Topbar */}
-        <header className="h-12 bg-[#1e1e1e] border-b border-slate-800 flex items-center justify-between px-6 text-slate-300">
+        <header className="h-12 bg-[#1e1e1e] border-b border-slate-800 flex items-center justify-between px-4 md:px-6 text-slate-300 flex-shrink-0">
            <div className="flex items-center space-x-4">
-              <span className="font-bold text-sm text-white capitalize">{activeTab}</span>
+              {/* Mobile Toggle */}
+              <button onClick={() => setMobileSidebarOpen(true)} className="md:hidden text-slate-300">
+                 <Menu size={24} />
+              </button>
+
+              <span className="font-bold text-sm text-white capitalize hidden md:inline">{activeTab}</span>
               <a href="/" target="_blank" className="flex items-center text-xs text-esports-accent hover:text-white transition-colors">
                  <ExternalLink size={12} className="mr-1" /> Visit Site
               </a>
-              <div className="flex items-center space-x-1 text-xs text-slate-400">
+              <div className="hidden md:flex items-center space-x-1 text-xs text-slate-400">
                  <MessageSquare size={12}/> <span>{Math.floor(Math.random() * 10)}</span>
               </div>
-              <div className="flex items-center space-x-1 text-xs text-slate-400">
+              <div className="hidden md:flex items-center space-x-1 text-xs text-slate-400">
                  <Plus size={12}/> <span>New</span>
               </div>
            </div>
            <div className="flex items-center space-x-3">
-              <span className="text-xs text-slate-400">Howdy, Ganesh</span>
+              <span className="text-xs text-slate-400 hidden sm:inline">Howdy, Ganesh</span>
               <img src="https://randomuser.me/api/portraits/men/10.jpg" className="w-6 h-6 rounded-full border border-slate-600" />
            </div>
         </header>
 
-        <div className="flex-grow overflow-auto p-6 text-slate-800">
+        <div className="flex-grow overflow-auto p-4 md:p-6 text-slate-800">
           
           {/* DASHBOARD VIEW */}
           {activeTab === 'dashboard' && (
@@ -197,7 +222,7 @@ export const AdminPanel: React.FC<AdminProps> = ({
                     <div className="px-4 py-3 border-b border-slate-200 font-bold text-sm flex items-center">
                        <div className="w-3 h-3 bg-esports-secondary rounded-full mr-2"></div> RankMath SEO Overview
                     </div>
-                    <div className="p-6 grid grid-cols-1 md:grid-cols-4 gap-6 text-center">
+                    <div className="p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 text-center">
                        <div>
                           <div className="text-3xl font-bold text-green-500">85</div>
                           <div className="text-xs text-slate-500 uppercase tracking-wide mt-1">Overall Score</div>
@@ -228,26 +253,26 @@ export const AdminPanel: React.FC<AdminProps> = ({
                    <Button onClick={onCreatePost} size="sm" icon={<Plus size={16}/>}>Add New</Button>
                 </div>
 
-                <div className="bg-white border border-slate-300 shadow-sm">
-                   <div className="p-3 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <div className="bg-white border border-slate-300 shadow-sm overflow-x-auto">
+                   <div className="p-3 border-b border-slate-200 flex flex-col md:flex-row justify-between items-center bg-slate-50 gap-3 md:gap-0">
                       <div className="text-xs space-x-2 text-slate-600">
                          <span className="font-bold text-black">All ({posts.length})</span> | 
                          <span className="text-blue-600 hover:underline cursor-pointer">Published ({posts.length - 1})</span> |
                          <span className="text-blue-600 hover:underline cursor-pointer">Drafts (1)</span>
                       </div>
-                      <div className="relative">
+                      <div className="relative w-full md:w-auto">
                          <input 
                            type="text" 
                            placeholder="Search Posts"
                            value={searchTerm}
                            onChange={(e) => setSearchTerm(e.target.value)}
-                           className="border border-slate-300 rounded px-2 py-1 text-sm focus:border-blue-500 focus:outline-none"
+                           className="border border-slate-300 rounded px-2 py-1 text-sm focus:border-blue-500 focus:outline-none w-full md:w-auto"
                          />
-                         <button className="ml-2 border border-slate-300 px-2 py-1 text-sm bg-white rounded hover:bg-slate-50">Search</button>
+                         <button className="hidden md:inline-block ml-2 border border-slate-300 px-2 py-1 text-sm bg-white rounded hover:bg-slate-50">Search</button>
                       </div>
                    </div>
 
-                   <table className="w-full text-left text-sm text-slate-600">
+                   <table className="w-full text-left text-sm text-slate-600 min-w-[600px]">
                       <thead className="bg-white border-b border-slate-200">
                          <tr>
                             <th className="px-4 py-3 w-8"><input type="checkbox"/></th>
@@ -264,7 +289,7 @@ export const AdminPanel: React.FC<AdminProps> = ({
                                <td className="px-4 py-3"><input type="checkbox"/></td>
                                <td className="px-4 py-3">
                                   <div className="font-bold text-blue-600 mb-1">{post.title} {post.status === 'draft' && <span className="text-slate-400 font-normal">— Draft</span>}</div>
-                                  <div className="text-xs text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity space-x-2">
+                                  <div className="text-xs text-slate-400 md:opacity-0 group-hover:opacity-100 transition-opacity space-x-2">
                                      <button onClick={() => onEditPost(post)} className="text-blue-600 hover:underline">Edit</button> | 
                                      <button className="text-blue-600 hover:underline">Quick Edit</button> | 
                                      <button onClick={() => onDeletePost(post.id)} className="text-red-600 hover:underline">Trash</button> | 
