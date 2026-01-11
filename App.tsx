@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Category, BlogPost } from './types';
 import { PostCard } from './components/PostCard';
@@ -135,7 +135,11 @@ Build stats items like *Linken's Sphere* or *Skadi* to maximize your damage outp
 // --- APP COMPONENT ---
 
 const App: React.FC = () => {
-  const [currentView, setCurrentView] = useState<'home' | 'ai' | 'article' | 'admin'>('home');
+  const [currentView, setCurrentView] = useState<'home' | 'ai' | 'article' | 'admin'>(() => {
+    // Check path on initial load to support direct link to admin
+    return window.location.pathname === '/adminapp' ? 'admin' : 'home';
+  });
+  
   const [selectedPost, setSelectedPost] = useState<BlogPost | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<Category | 'All'>('All');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -149,6 +153,28 @@ const App: React.FC = () => {
 
   // Admin State
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  // Sync URL when view changes (optional but good for history)
+  useEffect(() => {
+    if (currentView === 'admin') {
+      window.history.pushState({}, '', '/adminapp');
+    } else if (currentView === 'home') {
+      window.history.pushState({}, '', '/');
+    }
+  }, [currentView]);
+
+  // Handle browser back button
+  useEffect(() => {
+    const handlePopState = () => {
+      if (window.location.pathname === '/adminapp') {
+        setCurrentView('admin');
+      } else {
+        setCurrentView('home');
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const filteredPosts = selectedCategory === 'All' 
     ? posts 
