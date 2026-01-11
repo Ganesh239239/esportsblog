@@ -3,7 +3,8 @@ import { Category, BlogPost } from '../types';
 import { 
   X, Image as ImageIcon, Search, ChevronDown, Settings, Undo, Redo, Plus, AlignLeft,
   Type, Quote, List, Trash2, ArrowUp, ArrowDown, Bold, Italic, Link as LinkIcon,
-  AlignCenter, Youtube, Video, MoreHorizontal, Layout, Minus, Move, Check, AlignRight
+  AlignCenter, Youtube, Video, MoreHorizontal, Layout, Minus, Move, Check, AlignRight,
+  Monitor, Tablet, Smartphone, Eye, ExternalLink, ChevronLeft
 } from 'lucide-react';
 
 interface PostEditorProps {
@@ -12,71 +13,145 @@ interface PostEditorProps {
   onSave: (post: BlogPost) => void;
 }
 
-// --- BLOCK TYPES ---
+// --- BLOCK TYPES & INTERFACES ---
 type BlockType = 'paragraph' | 'heading' | 'image' | 'quote' | 'list' | 'video' | 'separator';
+
+interface BlockAttributes {
+  level?: 1 | 2 | 3 | 4 | 5 | 6;
+  align?: 'left' | 'center' | 'right';
+  fontSize?: 'small' | 'normal' | 'large' | 'huge';
+  dropCap?: boolean;
+  altText?: string;
+  caption?: string;
+  url?: string;
+  textColor?: string;
+  backgroundColor?: string;
+}
 
 interface Block {
   id: string;
   type: BlockType;
   content: string;
-  attributes: {
-    level?: 1 | 2 | 3 | 4;
-    align?: 'left' | 'center' | 'right';
-    fontSize?: 'sm' | 'base' | 'lg' | 'xl' | '2xl';
-    dropCap?: boolean;
-    altText?: string;
-    caption?: string;
-    textColor?: string;
-    backgroundColor?: string;
-  };
+  attributes: BlockAttributes;
 }
 
-// --- UTILS ---
+// --- UTILITIES ---
 const generateId = () => Math.random().toString(36).substr(2, 9);
 
-// Markdown Parsing / Serialization
+// Adapter: Markdown -> Block State
 const parseMarkdownToBlocks = (md: string): Block[] => {
   if (!md) return [{ id: generateId(), type: 'paragraph', content: '', attributes: {} }];
+  
+  const blocks: Block[] = [];
+  // Split by double newline to separate blocks roughly
   const lines = md.split(/\n\n+/);
-  return lines.map(line => {
+  
+  lines.forEach(line => {
     const trimmed = line.trim();
-    if (trimmed === '---') return { id: generateId(), type: 'separator', content: '', attributes: {} };
-    if (trimmed.startsWith('#')) {
-      const level = trimmed.match(/^#+/)?.[0].length as any || 2;
-      return { id: generateId(), type: 'heading', content: trimmed.replace(/^#+\s+/, ''), attributes: { level } };
+    if (!trimmed) return;
+
+    if (trimmed === '---' || trimmed === '***') {
+       blocks.push({ id: generateId(), type: 'separator', content: '', attributes: {} });
+    } else if (trimmed.startsWith('#')) {
+       const match = trimmed.match(/^(#+)\s+(.*)/);
+       if (match) {
+          blocks.push({ 
+            id: generateId(), 
+            type: 'heading', 
+            content: match[2], 
+            attributes: { level: match[1].length as any } 
+          });
+       }
+    } else if (trimmed.startsWith('> ')) {
+       blocks.push({ 
+         id: generateId(), 
+         type: 'quote', 
+         content: trimmed.replace(/^>\s+/, ''), 
+         attributes: {} 
+       });
+    } else if (trimmed.match(/^[-*]\s/)) {
+       // Simple list detection (handling single lines as separate list items for now for simplicity)
+       // A real parser would group them. Here we treat each bullet line as a block if split by newline.
+       // Since we split by \n\n, a whole list might be one chunk. Let's split it internally.
+       const items = trimmed.split('\n');
+       items.forEach(item => {
+          blocks.push({ 
+             id: generateId(), 
+             type: 'list', 
+             content: item.replace(/^[-*]\s+/, ''), 
+             attributes: {} 
+          });
+       });
+    } else if (trimmed.match(/!\[(.*?)\]\((.*?)\)/)) {
+       const match = trimmed.match(/!\[(.*?)\]\((.*?)\)/);
+       if (match) {
+         blocks.push({ 
+           id: generateId(), 
+           type: 'image', 
+           content: match[2], 
+           attributes: { altText: match[1] } 
+         });
+       }
+    } else if (trimmed.match(/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\/.+$/)) {
+         blocks.push({ id: generateId(), type: 'video', content: trimmed, attributes: {} });
+    } else {
+       // Default paragraph
+       blocks.push({ id: generateId(), type: 'paragraph', content: trimmed, attributes: {} });
     }
-    if (trimmed.startsWith('> ')) return { id: generateId(), type: 'quote', content: trimmed.replace(/^>\s+/, ''), attributes: {} };
-    if (trimmed.match(/^[-*]\s/)) return { id: generateId(), type: 'list', content: trimmed, attributes: {} };
-    const imgMatch = trimmed.match(/!\[(.*?)\]\((.*?)\)/);
-    if (imgMatch) return { id: generateId(), type: 'image', content: imgMatch[2], attributes: { altText: imgMatch[1] } };
-    if (trimmed.match(/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\/.+$/)) return { id: generateId(), type: 'video', content: trimmed, attributes: {} };
-    
-    return { id: generateId(), type: 'paragraph', content: trimmed, attributes: {} };
   });
+
+  return blocks;
 };
 
+// Adapter: Block State -> Markdown
 const blocksToMarkdown = (blocks: Block[]): string => {
   return blocks.map(b => {
-    if (b.type === 'heading') return `${'#'.repeat(b.attributes.level || 2)} ${b.content}`;
-    if (b.type === 'quote') return `> ${b.content}`;
-    if (b.type === 'image') return `![${b.attributes.altText || ''}](${b.content})`;
-    if (b.type === 'separator') return '---';
-    if (b.type === 'list') return b.content; 
-    return b.content; // Paragraph, video (url), etc.
+    switch(b.type) {
+      case 'heading':
+        return `${'#'.repeat(b.attributes.level || 2)} ${b.content}`;
+      case 'quote':
+        return `> ${b.content}`;
+      case 'image':
+        return `![${b.attributes.altText || ''}](${b.content})`;
+      case 'separator':
+        return '---';
+      case 'list':
+        return `- ${b.content}`;
+      case 'video':
+        return b.content;
+      default:
+        return b.content;
+    }
   }).join('\n\n');
 };
 
-// --- COMPONENTS ---
+// --- UI COMPONENTS ---
+
+const ToolbarButton: React.FC<{ 
+  icon: React.ElementType, 
+  active?: boolean, 
+  onClick?: () => void,
+  label?: string,
+  className?: string
+}> = ({ icon: Icon, active, onClick, label, className }) => (
+  <button 
+    onClick={onClick}
+    className={`p-2 rounded hover:bg-slate-100 transition-colors ${active ? 'bg-slate-900 text-white hover:bg-slate-800' : 'text-slate-700'} ${className}`}
+    title={label}
+  >
+    <Icon size={18} strokeWidth={2} />
+  </button>
+);
 
 const Accordion: React.FC<{ title: string; children: React.ReactNode; defaultOpen?: boolean }> = ({ title, children, defaultOpen = false }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   return (
     <div className="border-b border-gray-200">
-      <button onClick={() => setIsOpen(!isOpen)} className="w-full flex justify-between items-center py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 hover:bg-gray-50 bg-white">
+      <button onClick={() => setIsOpen(!isOpen)} className="w-full flex justify-between items-center py-4 px-4 text-xs font-semibold uppercase tracking-wide text-gray-800 bg-white hover:bg-gray-50 transition-colors">
          {title}
-         <ChevronDown size={14} className={`transform transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+         <ChevronDown size={14} className={`transform transition-transform duration-200 text-gray-500 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
-      {isOpen && <div className="p-4 bg-white text-sm border-t border-gray-100">{children}</div>}
+      {isOpen && <div className="p-4 bg-white animate-fade-in-down">{children}</div>}
     </div>
   );
 };
@@ -84,30 +159,28 @@ const Accordion: React.FC<{ title: string; children: React.ReactNode; defaultOpe
 // --- MAIN EDITOR ---
 
 export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, onSave }) => {
-  // Document State
+  // Global Settings
   const [docSettings, setDocSettings] = useState({
     title: '',
     category: Category.FPS,
     coverImage: '',
     excerpt: '',
-    status: 'draft'
+    status: 'draft' as 'published' | 'draft' | 'trash'
   });
 
-  // Editor State
+  // Block State
   const [blocks, setBlocks] = useState<Block[]>([]);
-  const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>([]);
-  const [lastSelectedBlockId, setLastSelectedBlockId] = useState<string | null>(null);
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   
   // UI State
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarTab, setSidebarTab] = useState<'document' | 'block'>('document');
-  const [isInserterOpen, setIsInserterOpen] = useState(false);
-  const [slashMenuLocation, setSlashMenuLocation] = useState<{ blockId: string } | null>(null);
+  const [inserterOpen, setInserterOpen] = useState(false);
+  const [slashMenu, setSlashMenu] = useState<{ blockId: string } | null>(null);
 
-  const containerRef = useRef<HTMLDivElement>(null);
   const blockRefs = useRef<{ [key: string]: HTMLElement | null }>({});
+  const canvasRef = useRef<HTMLDivElement>(null);
 
-  // Init
   useEffect(() => {
     if (initialPost) {
       setDocSettings({
@@ -125,42 +198,30 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
 
   // Focus Management
   useEffect(() => {
-    if (lastSelectedBlockId && blockRefs.current[lastSelectedBlockId]) {
-       // Only focus if we explicitly switched blocks to avoid fighting with user typing
+    if (selectedBlockId && blockRefs.current[selectedBlockId]) {
+      // Intentionally empty: We only focus on creation or specific actions to avoid fighting user cursor
     }
-  }, [lastSelectedBlockId]);
-
-  // Auto-resize
-  useEffect(() => {
-    blocks.forEach(b => {
-      const el = blockRefs.current[b.id];
-      if (el && el.tagName === 'TEXTAREA') {
-        el.style.height = 'auto';
-        el.style.height = el.scrollHeight + 'px';
-      }
-    });
-  }, [blocks]);
-
+  }, [selectedBlockId]);
 
   // --- ACTIONS ---
 
   const updateBlock = (id: string, updates: Partial<Block>) => {
     setBlocks(prev => prev.map(b => {
-        if (b.id !== id) return b;
-        
-        // Handle Slash Command Trigger
-        if (updates.content !== undefined) {
-           if (updates.content === '/') {
-              setSlashMenuLocation({ blockId: id });
-           } else if (slashMenuLocation?.blockId === id && !updates.content.includes('/')) {
-              setSlashMenuLocation(null);
-           }
-        }
-        return { ...b, ...updates };
+      if (b.id !== id) return b;
+      
+      // Slash Command Detection
+      if (updates.content !== undefined) {
+         if (updates.content === '/') {
+            setSlashMenu({ blockId: id });
+         } else if (slashMenu?.blockId === id && !updates.content.includes('/')) {
+            setSlashMenu(null);
+         }
+      }
+      return { ...b, ...updates };
     }));
   };
 
-  const updateAttributes = (id: string, attrs: any) => {
+  const updateAttributes = (id: string, attrs: Partial<BlockAttributes>) => {
     setBlocks(prev => prev.map(b => b.id === id ? { ...b, attributes: { ...b.attributes, ...attrs } } : b));
   };
 
@@ -174,26 +235,23 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     
     setBlocks(prev => {
        if (!afterId) {
-          // If no ID, append to end or after currently selected
-          const targetId = lastSelectedBlockId || (prev.length > 0 ? prev[prev.length - 1].id : undefined);
+          const targetId = selectedBlockId || (prev.length > 0 ? prev[prev.length - 1].id : undefined);
           if (!targetId) return [...prev, newBlock];
-          
-          const index = prev.findIndex(b => b.id === targetId);
-          const newBlocks = [...prev];
-          newBlocks.splice(index + 1, 0, newBlock);
-          return newBlocks;
+          const idx = prev.findIndex(b => b.id === targetId);
+          const copy = [...prev];
+          copy.splice(idx + 1, 0, newBlock);
+          return copy;
        }
-       const index = prev.findIndex(b => b.id === afterId);
-       const newBlocks = [...prev];
-       newBlocks.splice(index + 1, 0, newBlock);
-       return newBlocks;
+       const idx = prev.findIndex(b => b.id === afterId);
+       const copy = [...prev];
+       copy.splice(idx + 1, 0, newBlock);
+       return copy;
     });
 
-    setLastSelectedBlockId(newBlock.id);
-    setSelectedBlockIds([newBlock.id]);
+    setSelectedBlockId(newBlock.id);
     setSidebarTab('block');
-    setIsInserterOpen(false);
-    setSlashMenuLocation(null);
+    setInserterOpen(false);
+    setSlashMenu(null);
     
     if (autoFocus) {
         setTimeout(() => blockRefs.current[newBlock.id]?.focus(), 50);
@@ -203,141 +261,120 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   const removeBlock = (id: string) => {
     setBlocks(prev => {
        if (prev.length <= 1) return [{...prev[0], content: ''}]; 
-       const index = prev.findIndex(b => b.id === id);
-       const newBlocks = prev.filter(b => b.id !== id);
+       const idx = prev.findIndex(b => b.id === id);
+       const copy = prev.filter(b => b.id !== id);
        
-       const nextId = newBlocks[index] ? newBlocks[index].id : (newBlocks[index - 1] ? newBlocks[index - 1].id : null);
-       
+       // Focus previous or next
+       const nextId = copy[idx] ? copy[idx].id : (copy[idx - 1] ? copy[idx - 1].id : null);
        if (nextId) {
-         setLastSelectedBlockId(nextId);
-         setSelectedBlockIds([nextId]);
+         setSelectedBlockId(nextId);
          setTimeout(() => blockRefs.current[nextId]?.focus(), 10);
        }
-       
-       return newBlocks;
+       return copy;
     });
   };
 
-  const splitBlock = (id: string, cursorIndex: number) => {
-      setBlocks(prev => {
-          const index = prev.findIndex(b => b.id === id);
-          if (index === -1) return prev;
-          
-          const block = prev[index];
-          // If cursor is at end, just add new block
-          const beforeContent = block.content.substring(0, cursorIndex);
-          const afterContent = block.content.substring(cursorIndex);
+  const handleKeyDown = (e: KeyboardEvent, block: Block) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        const el = e.currentTarget as HTMLTextAreaElement;
+        const start = el.selectionStart;
+        
+        // Split block logic
+        const before = block.content.substring(0, start);
+        const after = block.content.substring(start);
+        
+        // Update current
+        updateBlock(block.id, { content: before });
+        
+        // Create next
+        const newBlock: Block = {
+           id: generateId(),
+           type: 'paragraph', // Always split to paragraph
+           content: after,
+           attributes: {}
+        };
+        
+        setBlocks(prev => {
+           const idx = prev.findIndex(b => b.id === block.id);
+           const copy = [...prev];
+           copy.splice(idx + 1, 0, newBlock);
+           return copy;
+        });
+        
+        setSelectedBlockId(newBlock.id);
+        setTimeout(() => {
+           const nextEl = blockRefs.current[newBlock.id];
+           if (nextEl) {
+              (nextEl as HTMLTextAreaElement).focus();
+              (nextEl as HTMLTextAreaElement).setSelectionRange(0, 0);
+           }
+        }, 10);
+    }
+    
+    if (e.key === 'Backspace') {
+       const el = e.currentTarget as HTMLTextAreaElement;
+       if (el.selectionStart === 0 && el.selectionEnd === 0) {
+          const idx = blocks.findIndex(b => b.id === block.id);
+          if (idx > 0) {
+             e.preventDefault();
+             const prevBlock = blocks[idx - 1];
+             const prevLen = prevBlock.content.length;
+             
+             // Merge
+             updateBlock(prevBlock.id, { content: prevBlock.content + block.content });
+             removeBlock(block.id);
+             
+             setTimeout(() => {
+                const prevEl = blockRefs.current[prevBlock.id] as HTMLTextAreaElement;
+                if (prevEl) {
+                   prevEl.focus();
+                   prevEl.setSelectionRange(prevLen, prevLen);
+                }
+             }, 10);
+          }
+       }
+    }
+    
+    if (e.key === 'ArrowUp') {
+       const el = e.currentTarget as HTMLTextAreaElement;
+       if (el.selectionStart === 0 || block.type !== 'paragraph') { // Simplified check
+          const idx = blocks.findIndex(b => b.id === block.id);
+          if (idx > 0) {
+             e.preventDefault();
+             const prevId = blocks[idx - 1].id;
+             setSelectedBlockId(prevId);
+             blockRefs.current[prevId]?.focus();
+          }
+       }
+    }
 
-          const updatedBlock = { ...block, content: beforeContent };
-          const newBlock: Block = { 
-              id: generateId(), 
-              type: 'paragraph', // Always split into paragraph
-              content: afterContent,
-              attributes: {}
-          };
-
-          const newBlocks = [...prev];
-          newBlocks[index] = updatedBlock;
-          newBlocks.splice(index + 1, 0, newBlock);
-          
-          // Next tick focus
-          setTimeout(() => {
-              const el = blockRefs.current[newBlock.id];
-              if (el && el instanceof HTMLTextAreaElement) {
-                  el.focus();
-                  el.setSelectionRange(0, 0);
-                  setLastSelectedBlockId(newBlock.id);
-                  setSelectedBlockIds([newBlock.id]);
-              }
-          }, 10);
-          
-          return newBlocks;
-      });
+    if (e.key === 'ArrowDown') {
+       const el = e.currentTarget as HTMLTextAreaElement;
+       if (el.selectionStart === el.value.length || block.type !== 'paragraph') {
+          const idx = blocks.findIndex(b => b.id === block.id);
+          if (idx < blocks.length - 1) {
+             e.preventDefault();
+             const nextId = blocks[idx + 1].id;
+             setSelectedBlockId(nextId);
+             blockRefs.current[nextId]?.focus();
+          }
+       }
+    }
   };
 
   const transformBlock = (id: string, type: BlockType) => {
-    setBlocks(prev => prev.map(b => {
-       if (b.id !== id) return b;
-       // Strip markdown chars if transforming to plain text types
-       let content = b.content.replace('/', '');
-       return { ...b, type, content, attributes: type === 'heading' ? { level: 2 } : {} };
-    }));
-    setSlashMenuLocation(null);
+    updateBlock(id, { type, content: blocks.find(b => b.id === id)?.content.replace('/', '') || '', attributes: type === 'heading' ? { level: 2 } : {} });
+    setSlashMenu(null);
     setTimeout(() => blockRefs.current[id]?.focus(), 10);
   };
 
-  // --- KEYBOARD HANDLING ---
-
-  const handleKeyDown = (e: KeyboardEvent, block: Block) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          const el = e.currentTarget as HTMLTextAreaElement;
-          splitBlock(block.id, el.selectionStart);
-      }
-      if (e.key === 'Backspace') {
-          const el = e.currentTarget as HTMLTextAreaElement;
-          if (el.selectionStart === 0 && el.selectionEnd === 0) {
-             // Merging logic
-             const idx = blocks.findIndex(b => b.id === block.id);
-             if (idx > 0) {
-                 e.preventDefault();
-                 const prev = blocks[idx-1];
-                 const originalPrevLength = prev.content.length;
-                 
-                 // Don't delete if we are just moving cursor to prev line, unless current line is empty
-                 updateBlock(prev.id, { content: prev.content + block.content });
-                 removeBlock(block.id);
-                 
-                 setTimeout(() => {
-                     const prevEl = blockRefs.current[prev.id] as HTMLTextAreaElement;
-                     if (prevEl) {
-                        prevEl.focus();
-                        prevEl.setSelectionRange(originalPrevLength, originalPrevLength);
-                     }
-                 }, 10);
-             }
-          }
-      }
-      if (e.key === 'ArrowUp') {
-          const idx = blocks.findIndex(b => b.id === block.id);
-          if (idx > 0) {
-              const prevId = blocks[idx-1].id;
-              // Only move focus if caret is at start or it's a dedicated navigation
-              // For simplicity in this demo, always move focus on arrow up if at top line (complex to detect line)
-              // Let's rely on standard textarea behavior for within-block, and only jump if at top? 
-              // Actually standard behavior is hard to override correctly. 
-              // Gutenberg style: Up arrow at top of block moves to prev block.
-              // Simplified: Users click to move mostly, or we check selectionStart === 0
-              const el = e.currentTarget as HTMLTextAreaElement;
-              if (el.selectionStart === 0) {
-                 e.preventDefault();
-                 setLastSelectedBlockId(prevId);
-                 setSelectedBlockIds([prevId]);
-                 blockRefs.current[prevId]?.focus();
-              }
-          }
-      }
-      if (e.key === 'ArrowDown') {
-          const idx = blocks.findIndex(b => b.id === block.id);
-          if (idx < blocks.length - 1) {
-              const nextId = blocks[idx+1].id;
-              const el = e.currentTarget as HTMLTextAreaElement;
-              if (el.selectionStart === el.value.length) {
-                 e.preventDefault();
-                 setLastSelectedBlockId(nextId);
-                 setSelectedBlockIds([nextId]);
-                 blockRefs.current[nextId]?.focus();
-              }
-          }
-      }
-  };
-
-  // --- RENDERING SUB-COMPONENTS ---
+  // --- RENDER HELPERS ---
 
   const BlockInserter = () => (
-      <div className="p-4 grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-2">
          {[
-             { type: 'paragraph', icon: AlignLeft, label: 'Text' },
+             { type: 'paragraph', icon: AlignLeft, label: 'Paragraph' },
              { type: 'heading', icon: Type, label: 'Heading' },
              { type: 'image', icon: ImageIcon, label: 'Image' },
              { type: 'list', icon: List, label: 'List' },
@@ -347,20 +384,20 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
          ].map(item => (
              <button 
                 key={item.type}
-                onClick={() => addBlock(item.type as BlockType, lastSelectedBlockId || undefined)}
-                className="flex flex-col items-center justify-center p-3 border border-gray-200 rounded hover:bg-gray-50 hover:border-blue-500 transition-all text-center h-24"
+                onClick={() => addBlock(item.type as BlockType, selectedBlockId || undefined)}
+                className="flex flex-col items-center justify-center p-4 border border-slate-200 rounded hover:border-blue-500 hover:bg-slate-50 transition-all text-center h-24"
              >
-                 <item.icon className="text-gray-800 mb-2" size={24} />
-                 <span className="text-xs font-medium text-gray-700">{item.label}</span>
+                 <item.icon className="text-slate-800 mb-2" size={24} />
+                 <span className="text-xs font-medium text-slate-700">{item.label}</span>
              </button>
          ))}
       </div>
   );
 
   const FloatingToolbar = ({ block }: { block: Block }) => (
-      <div className="absolute -top-12 left-0 z-30 flex items-center bg-white border border-gray-300 shadow-xl rounded-lg p-1 animate-fade-in-up">
-          <div className="flex items-center mr-1 border-r border-gray-200 pr-1">
-              <button className="p-2 hover:bg-gray-100 rounded text-gray-700" title="Change block type">
+      <div className="absolute -top-14 left-0 z-30 flex items-center bg-white border border-slate-200 shadow-xl rounded-lg p-1 animate-fade-in-up select-none">
+          <div className="flex items-center mr-1 border-r border-slate-200 pr-1">
+              <button className="p-2 hover:bg-slate-100 rounded text-slate-700" title="Change block type">
                   {block.type === 'heading' ? <Type size={18}/> : 
                    block.type === 'image' ? <ImageIcon size={18}/> : 
                    block.type === 'list' ? <List size={18}/> : 
@@ -368,35 +405,32 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                    <AlignLeft size={18}/>}
               </button>
               <div className="flex flex-col">
-                 <button onClick={() => {
+                 <button className="p-0.5 hover:bg-slate-100 rounded" onClick={() => {
                      const idx = blocks.findIndex(b => b.id === block.id);
                      if (idx > 0) {
-                         // Swap
-                         const newBlocks = [...blocks];
-                         [newBlocks[idx], newBlocks[idx-1]] = [newBlocks[idx-1], newBlocks[idx]];
-                         setBlocks(newBlocks);
-                         setTimeout(() => blockRefs.current[block.id]?.focus(), 50);
+                         const copy = [...blocks];
+                         [copy[idx], copy[idx-1]] = [copy[idx-1], copy[idx]];
+                         setBlocks(copy);
                      }
-                 }} className="p-0.5 hover:bg-gray-100 rounded"><ArrowUp size={12}/></button>
-                 <button onClick={() => {
+                 }}><ArrowUp size={10}/></button>
+                 <button className="p-0.5 hover:bg-slate-100 rounded" onClick={() => {
                      const idx = blocks.findIndex(b => b.id === block.id);
                      if (idx < blocks.length - 1) {
-                         const newBlocks = [...blocks];
-                         [newBlocks[idx], newBlocks[idx+1]] = [newBlocks[idx+1], newBlocks[idx]];
-                         setBlocks(newBlocks);
-                         setTimeout(() => blockRefs.current[block.id]?.focus(), 50);
+                         const copy = [...blocks];
+                         [copy[idx], copy[idx+1]] = [copy[idx+1], copy[idx]];
+                         setBlocks(copy);
                      }
-                 }} className="p-0.5 hover:bg-gray-100 rounded"><ArrowDown size={12}/></button>
+                 }}><ArrowDown size={10}/></button>
               </div>
           </div>
 
           {block.type === 'heading' && (
-              <div className="flex items-center space-x-0.5 border-r border-gray-200 pr-1 mr-1">
+              <div className="flex items-center space-x-0.5 border-r border-slate-200 pr-1 mr-1">
                  {[2,3,4].map(level => (
                      <button 
                         key={level}
-                        onClick={() => updateAttributes(block.id, { level })}
-                        className={`w-8 h-8 flex items-center justify-center rounded text-sm font-semibold ${block.attributes.level === level ? 'bg-slate-900 text-white' : 'hover:bg-gray-100 text-gray-700'}`}
+                        onClick={() => updateAttributes(block.id, { level: level as any })}
+                        className={`w-8 h-8 flex items-center justify-center rounded text-sm font-semibold ${block.attributes.level === level ? 'bg-slate-900 text-white' : 'hover:bg-slate-100 text-slate-700'}`}
                      >
                         H{level}
                      </button>
@@ -404,27 +438,27 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
               </div>
           )}
 
-          <div className="flex items-center space-x-0.5 border-r border-gray-200 pr-1 mr-1">
-             <button onClick={() => updateAttributes(block.id, { align: 'left' })} className={`p-2 rounded ${!block.attributes.align || block.attributes.align === 'left' ? 'bg-slate-100 text-black' : 'text-gray-600 hover:bg-gray-50'}`}><AlignLeft size={18}/></button>
-             <button onClick={() => updateAttributes(block.id, { align: 'center' })} className={`p-2 rounded ${block.attributes.align === 'center' ? 'bg-slate-100 text-black' : 'text-gray-600 hover:bg-gray-50'}`}><AlignCenter size={18}/></button>
-             <button onClick={() => updateAttributes(block.id, { align: 'right' })} className={`p-2 rounded ${block.attributes.align === 'right' ? 'bg-slate-100 text-black' : 'text-gray-600 hover:bg-gray-50'}`}><AlignRight size={18}/></button>
+          <div className="flex items-center space-x-0.5 border-r border-slate-200 pr-1 mr-1">
+             <ToolbarButton icon={AlignLeft} active={block.attributes.align === 'left' || !block.attributes.align} onClick={() => updateAttributes(block.id, { align: 'left' })} />
+             <ToolbarButton icon={AlignCenter} active={block.attributes.align === 'center'} onClick={() => updateAttributes(block.id, { align: 'center' })} />
+             <ToolbarButton icon={AlignRight} active={block.attributes.align === 'right'} onClick={() => updateAttributes(block.id, { align: 'right' })} />
           </div>
 
           {(block.type === 'paragraph' || block.type === 'quote') && (
-            <div className="flex items-center space-x-0.5 border-r border-gray-200 pr-1 mr-1">
-                <button className="p-2 hover:bg-gray-100 rounded text-gray-700 font-bold"><Bold size={18}/></button>
-                <button className="p-2 hover:bg-gray-100 rounded text-gray-700 italic"><Italic size={18}/></button>
-                <button className="p-2 hover:bg-gray-100 rounded text-gray-700"><LinkIcon size={18}/></button>
+            <div className="flex items-center space-x-0.5 border-r border-slate-200 pr-1 mr-1">
+                <ToolbarButton icon={Bold} />
+                <ToolbarButton icon={Italic} />
+                <ToolbarButton icon={LinkIcon} />
             </div>
           )}
 
           <div className="flex items-center relative group">
-              <button className="p-2 hover:bg-gray-100 rounded text-gray-700"><MoreHorizontal size={18}/></button>
-              <div className="absolute top-full right-0 mt-1 w-48 bg-white border border-gray-200 shadow-xl rounded-md hidden group-hover:block py-1 z-50">
+              <ToolbarButton icon={MoreHorizontal} />
+              <div className="absolute top-full right-0 mt-2 w-48 bg-white border border-slate-200 shadow-xl rounded-md hidden group-hover:block py-1 z-50">
                   <button onClick={() => {
-                      const newBlock = { ...block, id: generateId() };
-                      setBlocks(prev => [...prev, newBlock]); // Simplified duplicate
-                  }} className="w-full text-left px-4 py-2 hover:bg-gray-50 text-sm flex items-center"><Layout size={14} className="mr-2"/> Duplicate</button>
+                     const newBlock = { ...block, id: generateId() };
+                     setBlocks(prev => [...prev, newBlock]);
+                  }} className="w-full text-left px-4 py-2 hover:bg-slate-50 text-sm flex items-center text-slate-700"><Layout size={14} className="mr-2"/> Duplicate</button>
                   <button onClick={() => removeBlock(block.id)} className="w-full text-left px-4 py-2 hover:bg-red-50 text-red-600 text-sm flex items-center"><Trash2 size={14} className="mr-2"/> Delete</button>
               </div>
           </div>
@@ -432,30 +466,31 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   );
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-white font-sans text-gray-900">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-white font-sans text-slate-900">
       
-      {/* 1. TOP HEADER (Gutenberg Style) */}
-      <div className="h-14 border-b border-gray-200 flex items-center justify-between px-4 bg-white flex-shrink-0 z-40">
+      {/* 1. TOP HEADER */}
+      <div className="h-14 border-b border-gray-200 flex items-center justify-between px-4 bg-white flex-shrink-0 z-50">
           <div className="flex items-center space-x-4">
-              <button onClick={onClose} className="w-9 h-9 flex items-center justify-center bg-black text-white font-serif font-black text-xl rounded transition-transform hover:bg-slate-800" title="Back to Dashboard">W</button>
+              <button onClick={onClose} className="w-9 h-9 flex items-center justify-center bg-slate-900 text-white font-serif font-black text-xl rounded hover:bg-slate-700 transition-colors">W</button>
               
               <button 
-                 onClick={() => setIsInserterOpen(!isInserterOpen)}
-                 className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${isInserterOpen ? 'bg-black text-white' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
-                 title="Toggle Block Inserter"
+                 onClick={() => setInserterOpen(!inserterOpen)}
+                 className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${inserterOpen ? 'bg-slate-900 text-white' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
               >
                   <Plus size={20} strokeWidth={2.5} />
               </button>
               
-              <div className="flex items-center text-gray-600 space-x-1 border-l border-gray-200 pl-4">
-                 <button className="p-2 hover:bg-gray-100 rounded disabled:opacity-50"><Undo size={18}/></button>
-                 <button className="p-2 hover:bg-gray-100 rounded disabled:opacity-50"><Redo size={18}/></button>
-                 <button className="p-2 hover:bg-gray-100 rounded"><List size={18}/></button>
+              <div className="flex items-center text-slate-400 space-x-1 border-l border-gray-200 pl-4 h-8">
+                 <button className="p-1.5 hover:bg-slate-100 rounded hover:text-slate-900"><Undo size={18}/></button>
+                 <button className="p-1.5 hover:bg-slate-100 rounded hover:text-slate-900"><Redo size={18}/></button>
+                 <button className="p-1.5 hover:bg-slate-100 rounded hover:text-slate-900"><List size={18}/></button>
               </div>
           </div>
 
-          <div className="flex items-center space-x-3">
-              <button className="text-sm font-medium text-gray-600 hover:text-blue-600 px-3 py-1.5 rounded hover:bg-gray-50">Preview</button>
+          <div className="flex items-center space-x-2">
+              <button className="text-sm font-medium text-slate-600 hover:text-blue-600 px-3 py-1.5 rounded hover:bg-slate-50 flex items-center">
+                  Preview <ExternalLink size={14} className="ml-1"/>
+              </button>
               <button 
                  onClick={() => onSave({
                      id: initialPost?.id || Date.now().toString(),
@@ -465,62 +500,63 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                      date: new Date().toLocaleDateString(),
                      seo: { seoScore: 85, focusKeyword: '', metaTitle: '', metaDescription: '' }
                  })}
-                 className="bg-blue-600 text-white font-semibold text-sm px-4 py-2 rounded shadow-sm hover:bg-blue-700 transition-all"
+                 className="bg-blue-600 text-white font-medium text-sm px-4 py-2 rounded hover:bg-blue-700 transition-all shadow-sm"
               >
                  {docSettings.status === 'published' ? 'Update' : 'Publish'}
               </button>
+              <div className="w-px h-8 bg-gray-200 mx-2"></div>
               <button 
-                 onClick={() => setIsSidebarOpen(!isSidebarOpen)} 
-                 className={`p-2 rounded ${isSidebarOpen ? 'bg-gray-100 text-black' : 'text-gray-400 hover:text-black'}`}
-                 title="Settings"
+                 onClick={() => setSidebarOpen(!sidebarOpen)} 
+                 className={`p-2 rounded ${sidebarOpen ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'}`}
               >
-                  <Layout size={20} />
+                  <Layout size={18} />
               </button>
           </div>
       </div>
 
       <div className="flex-grow flex overflow-hidden relative">
           
-          {/* 2. INSERTER PANEL (Slide out) */}
-          {isInserterOpen && (
-              <div className="absolute top-0 left-0 bottom-0 w-80 bg-white border-r border-gray-200 z-50 shadow-xl animate-fade-in-left overflow-y-auto">
+          {/* 2. INSERTER PANEL */}
+          {inserterOpen && (
+              <div className="absolute top-0 left-0 bottom-0 w-80 bg-white border-r border-gray-200 z-40 shadow-xl animate-fade-in-left overflow-y-auto">
                   <div className="p-4 border-b border-gray-100 flex justify-between items-center sticky top-0 bg-white z-10">
-                      <h2 className="font-bold text-lg">Blocks</h2>
-                      <button onClick={() => setIsInserterOpen(false)}><X size={20} className="text-gray-500 hover:text-black"/></button>
+                      <h2 className="font-bold text-lg text-slate-800">Blocks</h2>
+                      <button onClick={() => setInserterOpen(false)}><X size={20} className="text-slate-400 hover:text-slate-900"/></button>
                   </div>
                   <div className="p-4 pt-0">
                       <div className="relative mt-4 mb-6">
-                         <Search className="absolute left-3 top-2.5 text-gray-400" size={16}/>
-                         <input className="w-full bg-gray-100 rounded-md py-2 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Search blocks..." />
+                         <Search className="absolute left-3 top-2.5 text-slate-400" size={16}/>
+                         <input className="w-full bg-slate-100 rounded px-3 py-2 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Search blocks..." />
                       </div>
-                      <h3 className="text-xs font-bold text-gray-500 uppercase mb-3 tracking-wide">Text</h3>
+                      <h3 className="text-xs font-bold text-slate-500 uppercase mb-3 tracking-wide">Most Used</h3>
                       <BlockInserter />
                   </div>
               </div>
           )}
 
-          {/* 3. MAIN CANVAS */}
+          {/* 3. EDITOR CANVAS */}
           <div 
-             className="flex-grow overflow-y-auto bg-white md:bg-[#f0f0f1] flex justify-center custom-scrollbar relative" 
+             className="flex-grow overflow-y-auto bg-[#f0f0f1] flex justify-center custom-scrollbar relative p-4 md:p-8" 
              onClick={() => {
-                setIsInserterOpen(false);
+                setInserterOpen(false);
              }}
           >
               <div 
-                className="w-full max-w-[840px] bg-white min-h-screen md:my-8 md:shadow-sm px-8 md:px-16 py-16 animate-fade-in-up transition-all" 
+                ref={canvasRef}
+                className="w-full max-w-[840px] bg-white min-h-[80vh] shadow-sm px-8 md:px-16 py-12 md:py-16 animate-fade-in-up transition-all" 
                 onClick={(e) => {
-                    // Clicking background deselects blocks roughly
-                    if (e.target === e.currentTarget) {
-                        setLastSelectedBlockId(null);
-                    }
+                   if (e.target === e.currentTarget) {
+                      setSelectedBlockId(null);
+                      setSidebarTab('document');
+                   }
                 }}
               >
                   
-                  {/* Title Field */}
+                  {/* Post Title */}
                   <div className="mb-8">
                     <textarea
                         placeholder="Add title"
-                        className="w-full text-4xl md:text-5xl font-black text-gray-900 placeholder-gray-300 border-none focus:ring-0 outline-none p-0 bg-transparent resize-none overflow-hidden appearance-none leading-tight"
+                        className="w-full text-4xl md:text-5xl font-black text-slate-900 placeholder-slate-300 border-none focus:ring-0 outline-none p-0 bg-transparent resize-none overflow-hidden appearance-none leading-tight"
                         value={docSettings.title}
                         onChange={(e) => {
                             setDocSettings({ ...docSettings, title: e.target.value });
@@ -530,15 +566,15 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                         rows={1}
                         onFocus={() => {
                             setSidebarTab('document');
-                            setLastSelectedBlockId(null);
+                            setSelectedBlockId(null);
                         }}
                     />
                   </div>
 
                   {/* Blocks Rendering */}
-                  <div className="space-y-4 prose prose-lg max-w-none prose-p:my-0 prose-headings:my-0">
+                  <div className="space-y-4">
                       {blocks.map(block => {
-                          const isSelected = lastSelectedBlockId === block.id;
+                          const isSelected = selectedBlockId === block.id;
                           
                           return (
                               <div 
@@ -546,47 +582,53 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                  className={`relative group ${isSelected ? 'z-20' : 'z-10'}`}
                                  onClick={(e) => {
                                      e.stopPropagation();
-                                     setLastSelectedBlockId(block.id);
-                                     setSelectedBlockIds([block.id]);
+                                     setSelectedBlockId(block.id);
                                      setSidebarTab('block');
                                  }}
                               >
                                   {/* Floating Context Toolbar */}
                                   {isSelected && <FloatingToolbar block={block} />}
 
-                                  {/* Block Wrapper */}
+                                  {/* Content Wrapper */}
                                   <div className={`
                                       min-h-[2rem] relative
                                       ${block.attributes.align === 'center' ? 'text-center' : block.attributes.align === 'right' ? 'text-right' : ''}
                                   `}>
-                                      {/* --- PARAGRAPH --- */}
+                                      {/* BLOCK: PARAGRAPH */}
                                       {block.type === 'paragraph' && (
                                           <div className="relative">
-                                            {/* Placeholder for empty block */}
                                             {isSelected && !block.content && (
-                                                <span className="absolute top-0 left-0 text-gray-400 pointer-events-none text-lg select-none">Type / to choose a block</span>
+                                                <span className="absolute top-0 left-0 text-slate-400 pointer-events-none text-lg select-none">Type / to choose a block</span>
                                             )}
                                             <textarea
                                                 ref={el => blockRefs.current[block.id] = el}
                                                 value={block.content}
-                                                onChange={(e) => updateBlock(block.id, { content: e.target.value })}
+                                                onChange={(e) => {
+                                                    updateBlock(block.id, { content: e.target.value });
+                                                    e.target.style.height = 'auto';
+                                                    e.target.style.height = e.target.scrollHeight + 'px';
+                                                }}
                                                 onKeyDown={(e) => handleKeyDown(e, block)}
-                                                className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-gray-800 p-0 m-0 overflow-hidden appearance-none leading-relaxed text-lg ${block.attributes.dropCap ? 'first-letter:text-5xl first-letter:font-bold first-letter:float-left first-letter:mr-3' : ''}`}
-                                                style={{ fontSize: block.attributes.fontSize === 'sm' ? '0.875rem' : block.attributes.fontSize === 'lg' ? '1.25rem' : '1.125rem' }}
+                                                className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-slate-800 p-0 m-0 overflow-hidden appearance-none leading-relaxed text-lg ${block.attributes.dropCap ? 'first-letter:text-5xl first-letter:font-bold first-letter:float-left first-letter:mr-3' : ''}`}
+                                                style={{ fontSize: block.attributes.fontSize === 'small' ? '0.875rem' : block.attributes.fontSize === 'large' ? '1.25rem' : '1.125rem' }}
                                                 rows={1}
                                             />
                                           </div>
                                       )}
 
-                                      {/* --- HEADING --- */}
+                                      {/* BLOCK: HEADING */}
                                       {block.type === 'heading' && (
                                           <textarea
                                               ref={el => blockRefs.current[block.id] = el}
                                               value={block.content}
-                                              onChange={(e) => updateBlock(block.id, { content: e.target.value })}
+                                              onChange={(e) => {
+                                                  updateBlock(block.id, { content: e.target.value });
+                                                  e.target.style.height = 'auto';
+                                                  e.target.style.height = e.target.scrollHeight + 'px';
+                                              }}
                                               onKeyDown={(e) => handleKeyDown(e, block)}
                                               placeholder="Heading"
-                                              className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent font-bold text-gray-900 p-0 m-0 overflow-hidden appearance-none leading-tight`}
+                                              className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent font-bold text-slate-900 p-0 m-0 overflow-hidden appearance-none leading-tight`}
                                               style={{ 
                                                   fontSize: block.attributes.level === 2 ? '2.25rem' : block.attributes.level === 3 ? '1.75rem' : '1.5rem',
                                                   marginTop: block.attributes.level === 2 ? '2.5rem' : '2rem',
@@ -596,20 +638,24 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                           />
                                       )}
 
-                                      {/* --- QUOTE --- */}
+                                      {/* BLOCK: QUOTE */}
                                       {block.type === 'quote' && (
                                           <div className="border-l-4 border-black pl-4 my-6">
                                               <textarea
                                                   ref={el => blockRefs.current[block.id] = el}
                                                   value={block.content}
-                                                  onChange={(e) => updateBlock(block.id, { content: e.target.value })}
+                                                  onChange={(e) => {
+                                                      updateBlock(block.id, { content: e.target.value });
+                                                      e.target.style.height = 'auto';
+                                                      e.target.style.height = e.target.scrollHeight + 'px';
+                                                  }}
                                                   onKeyDown={(e) => handleKeyDown(e, block)}
                                                   placeholder="Add quote..."
-                                                  className="w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-xl italic text-gray-700 p-0 m-0 overflow-hidden appearance-none leading-relaxed"
+                                                  className="w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-xl italic text-slate-700 p-0 m-0 overflow-hidden appearance-none leading-relaxed"
                                                   rows={1}
                                               />
                                               <input 
-                                                  className="mt-2 text-sm text-gray-500 bg-transparent border-none focus:ring-0 w-full placeholder-gray-400" 
+                                                  className="mt-2 text-sm text-slate-500 bg-transparent border-none focus:ring-0 w-full placeholder-slate-400" 
                                                   placeholder="Add citation..."
                                                   value={block.attributes.caption || ''}
                                                   onChange={(e) => updateAttributes(block.id, { caption: e.target.value })}
@@ -617,7 +663,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                           </div>
                                       )}
 
-                                      {/* --- IMAGE --- */}
+                                      {/* BLOCK: IMAGE */}
                                       {block.type === 'image' && (
                                           <div className="my-6">
                                               {block.content ? (
@@ -625,25 +671,25 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                                       <img src={block.content} className="max-w-full h-auto rounded-sm mx-auto shadow-sm" alt={block.attributes.altText} />
                                                       {isSelected && (
                                                           <div className="absolute top-2 right-2 flex space-x-2">
-                                                              <button onClick={() => updateBlock(block.id, { content: '' })} className="bg-white text-gray-800 p-1.5 rounded shadow hover:bg-red-50 hover:text-red-500"><Trash2 size={16}/></button>
+                                                              <button onClick={() => updateBlock(block.id, { content: '' })} className="bg-white text-slate-800 p-1.5 rounded shadow hover:bg-red-50 hover:text-red-500"><Trash2 size={16}/></button>
                                                           </div>
                                                       )}
                                                       <input 
-                                                          className="w-full text-center text-sm text-gray-500 mt-2 border-none focus:ring-0 bg-transparent placeholder-gray-400" 
+                                                          className="w-full text-center text-sm text-slate-500 mt-2 border-none focus:ring-0 bg-transparent placeholder-slate-400" 
                                                           placeholder="Write caption..." 
                                                           value={block.attributes.caption || ''}
                                                           onChange={(e) => updateAttributes(block.id, { caption: e.target.value })}
                                                       />
                                                   </div>
                                               ) : (
-                                                  <div className="bg-gray-100 rounded-lg p-12 text-center border-2 border-dashed border-gray-300">
-                                                      <ImageIcon className="mx-auto text-gray-400 mb-4" size={40}/>
+                                                  <div className="bg-slate-50 rounded-lg p-12 text-center border border-slate-200">
+                                                      <div className="bg-white w-16 h-12 mx-auto mb-4 rounded flex items-center justify-center shadow-sm border border-slate-100"><ImageIcon className="text-slate-400" size={24}/></div>
                                                       <div className="flex justify-center gap-3">
-                                                          <button className="bg-black text-white px-4 py-2 rounded text-sm font-bold hover:bg-gray-800">Upload</button>
-                                                          <button className="bg-transparent text-black border border-gray-300 px-4 py-2 rounded text-sm font-bold hover:bg-gray-50">Media Library</button>
+                                                          <button className="bg-slate-900 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-slate-700">Upload</button>
+                                                          <button className="bg-transparent text-slate-900 border border-slate-300 px-4 py-2 rounded text-sm font-semibold hover:bg-slate-50">Media Library</button>
                                                       </div>
                                                       <input 
-                                                          className="mt-4 w-full max-w-sm mx-auto bg-white border border-gray-300 rounded px-3 py-2 text-sm"
+                                                          className="mt-4 w-full max-w-sm mx-auto bg-white border border-slate-300 rounded px-3 py-2 text-sm"
                                                           placeholder="Or paste URL here..."
                                                           onChange={(e) => updateBlock(block.id, { content: e.target.value })}
                                                           autoFocus
@@ -653,21 +699,25 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                           </div>
                                       )}
 
-                                      {/* --- SEPARATOR --- */}
+                                      {/* BLOCK: SEPARATOR */}
                                       {block.type === 'separator' && (
                                           <div className="py-8 flex items-center justify-center cursor-default group-hover:opacity-100 opacity-50 transition-opacity">
-                                              <div className="w-24 h-1 bg-gray-300 rounded-full"></div>
+                                              <div className="w-24 h-px bg-slate-300"></div>
                                           </div>
                                       )}
                                       
-                                      {/* --- LIST --- */}
+                                      {/* BLOCK: LIST */}
                                       {block.type === 'list' && (
                                          <div className="flex items-start pl-2">
-                                            <span className="mr-3 mt-1.5 text-black">•</span>
+                                            <span className="mr-3 mt-1.5 text-slate-800">•</span>
                                             <textarea
                                                 ref={el => blockRefs.current[block.id] = el}
                                                 value={block.content.replace(/^[-*]\s/, '')}
-                                                onChange={(e) => updateBlock(block.id, { content: `- ${e.target.value}` })}
+                                                onChange={(e) => {
+                                                    updateBlock(block.id, { content: `- ${e.target.value}` });
+                                                    e.target.style.height = 'auto';
+                                                    e.target.style.height = e.target.scrollHeight + 'px';
+                                                }}
                                                 onKeyDown={(e) => handleKeyDown(e, block)}
                                                 className="w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-lg p-0 m-0 overflow-hidden appearance-none leading-relaxed"
                                                 rows={1}
@@ -675,7 +725,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                          </div>
                                       )}
 
-                                      {/* --- VIDEO --- */}
+                                      {/* BLOCK: VIDEO */}
                                       {block.type === 'video' && (
                                           <div className="my-6">
                                               {block.content ? (
@@ -687,10 +737,10 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                                       </div>
                                                   </div>
                                               ) : (
-                                                  <div className="bg-gray-100 rounded-lg p-8 text-center border-2 border-dashed border-gray-300">
-                                                      <Video className="mx-auto text-gray-400 mb-2" size={32}/>
+                                                  <div className="bg-slate-50 rounded-lg p-8 text-center border border-slate-200">
+                                                      <Video className="mx-auto text-slate-400 mb-2" size={32}/>
                                                       <input 
-                                                          className="mt-2 w-full max-w-sm mx-auto bg-white border border-gray-300 rounded px-3 py-2 text-sm"
+                                                          className="mt-2 w-full max-w-sm mx-auto bg-white border border-slate-300 rounded px-3 py-2 text-sm"
                                                           placeholder="Paste YouTube URL..."
                                                           onChange={(e) => updateBlock(block.id, { content: e.target.value })}
                                                           autoFocus
@@ -702,43 +752,43 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                   </div>
 
                                   {/* Slash Command Menu */}
-                                  {slashMenuLocation?.blockId === block.id && (
-                                      <div className="absolute top-full left-0 mt-2 z-50 bg-white border border-gray-200 rounded shadow-xl w-64 py-2 animate-fade-in-down">
-                                          <div className="px-3 pb-2 mb-2 border-b border-gray-100 text-xs font-bold text-gray-400 uppercase">Basic Blocks</div>
-                                          <button onClick={() => transformBlock(block.id, 'heading')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><Type size={16} className="mr-3"/> Heading</button>
-                                          <button onClick={() => transformBlock(block.id, 'list')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><List size={16} className="mr-3"/> List</button>
-                                          <button onClick={() => transformBlock(block.id, 'quote')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><Quote size={16} className="mr-3"/> Quote</button>
-                                          <div className="px-3 py-2 mt-2 border-t border-gray-100 text-xs font-bold text-gray-400 uppercase">Media</div>
-                                          <button onClick={() => transformBlock(block.id, 'image')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><ImageIcon size={16} className="mr-3"/> Image</button>
-                                          <button onClick={() => transformBlock(block.id, 'video')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><Video size={16} className="mr-3"/> Video</button>
-                                          <button onClick={() => transformBlock(block.id, 'separator')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><Minus size={16} className="mr-3"/> Separator</button>
+                                  {slashMenu?.blockId === block.id && (
+                                      <div className="absolute top-full left-0 mt-2 z-50 bg-white border border-slate-200 rounded shadow-xl w-64 py-2 animate-fade-in-down">
+                                          <div className="px-3 pb-2 mb-2 border-b border-gray-100 text-xs font-bold text-slate-400 uppercase">Basic Blocks</div>
+                                          <button onClick={() => transformBlock(block.id, 'heading')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm text-slate-700"><Type size={16} className="mr-3"/> Heading</button>
+                                          <button onClick={() => transformBlock(block.id, 'list')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm text-slate-700"><List size={16} className="mr-3"/> List</button>
+                                          <button onClick={() => transformBlock(block.id, 'quote')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm text-slate-700"><Quote size={16} className="mr-3"/> Quote</button>
+                                          <div className="px-3 py-2 mt-2 border-t border-gray-100 text-xs font-bold text-slate-400 uppercase">Media</div>
+                                          <button onClick={() => transformBlock(block.id, 'image')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm text-slate-700"><ImageIcon size={16} className="mr-3"/> Image</button>
+                                          <button onClick={() => transformBlock(block.id, 'video')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm text-slate-700"><Video size={16} className="mr-3"/> Video</button>
+                                          <button onClick={() => transformBlock(block.id, 'separator')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm text-slate-700"><Minus size={16} className="mr-3"/> Separator</button>
                                       </div>
                                   )}
                               </div>
                           );
                       })}
                       
-                      {/* Clickable Area at bottom to add paragraph */}
+                      {/* Appender */}
                       <div className="h-32 -mx-8 cursor-text group" onClick={() => addBlock('paragraph')}>
-                          <div className="mx-16 pt-4 text-gray-300 text-sm opacity-0 group-hover:opacity-100 transition-opacity">Click to start writing...</div>
+                          <div className="mx-16 pt-4 text-slate-300 text-sm opacity-0 group-hover:opacity-100 transition-opacity">Click to start writing...</div>
                       </div>
                   </div>
               </div>
           </div>
 
-          {/* 4. SIDEBAR INSPECTOR (Right) */}
-          {isSidebarOpen && (
-              <div className="w-[300px] bg-white border-l border-gray-200 flex flex-col flex-shrink-0 z-40 shadow-xl overflow-y-auto">
+          {/* 4. SETTINGS SIDEBAR */}
+          {sidebarOpen && (
+              <div className="w-[300px] bg-white border-l border-gray-200 flex flex-col flex-shrink-0 z-40 shadow-sm overflow-y-auto">
                   <div className="flex border-b border-gray-200">
                       <button 
                          onClick={() => setSidebarTab('document')} 
-                         className={`flex-1 py-3 text-sm font-semibold ${sidebarTab === 'document' ? 'border-b-2 border-black text-black' : 'text-gray-500 hover:text-black'}`}
+                         className={`flex-1 py-3 text-sm font-semibold ${sidebarTab === 'document' ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-500 hover:text-slate-800'}`}
                       >
-                         Document
+                         Post
                       </button>
                       <button 
                          onClick={() => setSidebarTab('block')} 
-                         className={`flex-1 py-3 text-sm font-semibold ${sidebarTab === 'block' ? 'border-b-2 border-black text-black' : 'text-gray-500 hover:text-black'}`}
+                         className={`flex-1 py-3 text-sm font-semibold ${sidebarTab === 'block' ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-500 hover:text-slate-800'}`}
                       >
                          Block
                       </button>
@@ -746,25 +796,25 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                   
                   <div className="flex-grow overflow-y-auto">
                       {sidebarTab === 'document' ? (
-                          <div>
+                          <div className="divide-y divide-gray-200">
                               <Accordion title="Summary" defaultOpen>
                                   <div className="space-y-4">
                                       <div>
-                                          <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Visibility</label>
-                                          <select className="w-full border border-gray-300 rounded p-1.5 text-sm text-gray-700 bg-white">
+                                          <label className="block text-xs font-bold text-slate-500 mb-1 uppercase">Visibility</label>
+                                          <select className="w-full border border-slate-300 rounded p-1.5 text-sm text-slate-700 bg-white">
                                               <option>Public</option>
                                               <option>Private</option>
                                               <option>Password Protected</option>
                                           </select>
                                       </div>
                                       <div>
-                                          <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Publish</label>
+                                          <label className="block text-xs font-bold text-slate-500 mb-1 uppercase">Publish</label>
                                           <div className="text-sm text-blue-600 font-medium cursor-pointer">Immediately</div>
                                       </div>
                                       <div>
-                                          <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">URL Slug</label>
+                                          <label className="block text-xs font-bold text-slate-500 mb-1 uppercase">URL Slug</label>
                                           <input 
-                                             className="w-full border border-gray-300 rounded p-1.5 text-sm text-gray-600 bg-gray-50" 
+                                             className="w-full border border-slate-300 rounded p-1.5 text-sm text-slate-600 bg-slate-50" 
                                              value={docSettings.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')} 
                                              readOnly 
                                           />
@@ -772,14 +822,14 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                   </div>
                               </Accordion>
                               <Accordion title="Categories">
-                                 <div className="space-y-2 max-h-40 overflow-y-auto custom-scrollbar">
+                                 <div className="space-y-2 max-h-40 overflow-y-auto">
                                     {Object.values(Category).map(cat => (
-                                        <label key={cat} className="flex items-center space-x-2 text-sm text-gray-700 cursor-pointer">
+                                        <label key={cat} className="flex items-center space-x-2 text-sm text-slate-700 cursor-pointer hover:bg-slate-50 p-1 rounded">
                                             <input 
                                                type="checkbox" 
                                                checked={docSettings.category === cat}
                                                onChange={() => setDocSettings({...docSettings, category: cat})}
-                                               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" 
+                                               className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" 
                                             />
                                             <span>{cat}</span>
                                         </label>
@@ -787,7 +837,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                  </div>
                               </Accordion>
                               <Accordion title="Featured Image">
-                                  <div className="bg-gray-50 border border-gray-200 rounded p-4 text-center cursor-pointer hover:bg-gray-100 transition-colors">
+                                  <div className="bg-slate-50 border border-slate-200 rounded p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors">
                                       {docSettings.coverImage ? (
                                           <div className="relative group">
                                               <img src={docSettings.coverImage} className="w-full h-32 object-cover rounded shadow-sm" />
@@ -797,16 +847,16 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                               >
                                                   <X size={14} />
                                               </button>
-                                              <button className="mt-2 text-xs text-blue-600 font-semibold">Replace Image</button>
+                                              <button className="mt-2 text-xs text-blue-600 font-semibold hover:underline">Replace</button>
                                           </div>
                                       ) : (
-                                          <div className="text-gray-500 text-sm py-2">
-                                              <div className="bg-gray-200 w-16 h-12 mx-auto mb-2 rounded flex items-center justify-center"><ImageIcon className="text-gray-400" size={20}/></div>
-                                              <div className="font-semibold text-gray-600 mb-1">Set featured image</div>
+                                          <div className="text-slate-500 text-sm py-2">
+                                              <div className="bg-slate-200 w-16 h-12 mx-auto mb-2 rounded flex items-center justify-center"><ImageIcon className="text-slate-400" size={20}/></div>
+                                              <div className="font-semibold text-slate-600 mb-1">Set featured image</div>
                                           </div>
                                       )}
                                       <input 
-                                         className="mt-3 w-full text-xs border border-gray-300 rounded p-1.5 bg-white" 
+                                         className="mt-3 w-full text-xs border border-slate-300 rounded p-1.5 bg-white" 
                                          placeholder="Paste Image URL" 
                                          value={docSettings.coverImage}
                                          onChange={(e) => setDocSettings({...docSettings, coverImage: e.target.value})}
@@ -816,47 +866,49 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                               </Accordion>
                               <Accordion title="Excerpt">
                                   <textarea 
-                                     className="w-full border border-gray-300 rounded p-2 text-sm text-gray-600 h-24 focus:ring-blue-500 focus:border-blue-500" 
+                                     className="w-full border border-slate-300 rounded p-2 text-sm text-slate-600 h-24 focus:ring-blue-500 focus:border-blue-500" 
                                      value={docSettings.excerpt}
                                      onChange={(e) => setDocSettings({...docSettings, excerpt: e.target.value})}
                                   />
-                                  <div className="text-xs text-gray-400 mt-1">Write an optional excerpt for your post.</div>
+                                  <div className="text-xs text-slate-400 mt-1">Write an optional excerpt for your post.</div>
                               </Accordion>
                           </div>
                       ) : (
-                          <div className="p-0">
-                              {lastSelectedBlockId ? (
+                          <div className="divide-y divide-gray-200">
+                              {selectedBlockId ? (
                                   <>
-                                      <div className="p-4 bg-white border-b border-gray-100">
-                                         <div className="text-sm font-semibold capitalize">{blocks.find(b => b.id === lastSelectedBlockId)?.type}</div>
+                                      <div className="p-4 bg-white">
+                                         <div className="text-xs font-bold text-slate-500 uppercase mb-1">Block Type</div>
+                                         <div className="text-lg font-bold capitalize text-slate-800">{blocks.find(b => b.id === selectedBlockId)?.type}</div>
+                                         <div className="text-xs text-slate-400 mt-1">Configure specific settings for this block.</div>
                                       </div>
                                       
-                                      {/* Typography Controls for Text Blocks */}
-                                      {(blocks.find(b => b.id === lastSelectedBlockId)?.type === 'paragraph' || blocks.find(b => b.id === lastSelectedBlockId)?.type === 'heading') && (
+                                      {/* Typography Controls */}
+                                      {(blocks.find(b => b.id === selectedBlockId)?.type === 'paragraph' || blocks.find(b => b.id === selectedBlockId)?.type === 'heading') && (
                                          <Accordion title="Typography" defaultOpen>
                                              <div className="space-y-4">
                                                  <div>
-                                                     <label className="block text-xs font-bold text-gray-500 mb-2 uppercase">Size</label>
-                                                     <div className="flex space-x-1 bg-gray-100 p-1 rounded-md">
-                                                         {['sm', 'base', 'lg', 'xl'].map(size => (
+                                                     <label className="block text-xs font-bold text-slate-500 mb-2 uppercase">Size</label>
+                                                     <div className="flex space-x-1 bg-slate-100 p-1 rounded-md">
+                                                         {['small', 'normal', 'large', 'huge'].map(size => (
                                                              <button 
                                                                 key={size}
-                                                                onClick={() => updateAttributes(lastSelectedBlockId, { fontSize: size })}
-                                                                className={`flex-1 py-1 text-xs font-bold rounded ${blocks.find(b => b.id === lastSelectedBlockId)?.attributes.fontSize === size ? 'bg-white shadow-sm text-black' : 'text-gray-500 hover:text-black'}`}
+                                                                onClick={() => updateAttributes(selectedBlockId, { fontSize: size as any })}
+                                                                className={`flex-1 py-1 text-xs font-bold rounded capitalize ${blocks.find(b => b.id === selectedBlockId)?.attributes.fontSize === size ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-900'}`}
                                                              >
-                                                                 {size === 'base' ? 'M' : size.toUpperCase()}
+                                                                 {size === 'normal' ? 'M' : size[0]}
                                                              </button>
                                                          ))}
                                                      </div>
                                                  </div>
-                                                 {blocks.find(b => b.id === lastSelectedBlockId)?.type === 'paragraph' && (
+                                                 {blocks.find(b => b.id === selectedBlockId)?.type === 'paragraph' && (
                                                      <div className="flex items-center justify-between">
-                                                         <label className="text-sm font-medium text-gray-700">Drop Cap</label>
+                                                         <label className="text-sm font-medium text-slate-700">Drop Cap</label>
                                                          <button 
-                                                            onClick={() => updateAttributes(lastSelectedBlockId, { dropCap: !blocks.find(b => b.id === lastSelectedBlockId)?.attributes.dropCap })}
-                                                            className={`w-10 h-5 rounded-full relative transition-colors ${blocks.find(b => b.id === lastSelectedBlockId)?.attributes.dropCap ? 'bg-blue-600' : 'bg-gray-200'}`}
+                                                            onClick={() => updateAttributes(selectedBlockId, { dropCap: !blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap })}
+                                                            className={`w-10 h-5 rounded-full relative transition-colors ${blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap ? 'bg-slate-900' : 'bg-slate-200'}`}
                                                          >
-                                                             <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${blocks.find(b => b.id === lastSelectedBlockId)?.attributes.dropCap ? 'left-5' : 'left-0.5'}`}></div>
+                                                             <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap ? 'left-5' : 'left-0.5'}`}></div>
                                                          </button>
                                                      </div>
                                                  )}
@@ -865,19 +917,39 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                       )}
 
                                       {/* Image Settings */}
-                                      {blocks.find(b => b.id === lastSelectedBlockId)?.type === 'image' && (
+                                      {blocks.find(b => b.id === selectedBlockId)?.type === 'image' && (
                                           <Accordion title="Image Settings" defaultOpen>
                                               <div className="space-y-3">
                                                   <div>
-                                                      <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Alt Text</label>
+                                                      <label className="block text-xs font-bold text-slate-500 mb-1 uppercase">Alt Text</label>
                                                       <textarea 
-                                                         className="w-full border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
+                                                         className="w-full border border-slate-300 rounded p-2 text-sm text-slate-700 bg-white"
                                                          placeholder="Alternative text"
-                                                         value={blocks.find(b => b.id === lastSelectedBlockId)?.attributes.altText || ''}
-                                                         onChange={(e) => updateAttributes(lastSelectedBlockId, { altText: e.target.value })}
+                                                         value={blocks.find(b => b.id === selectedBlockId)?.attributes.altText || ''}
+                                                         onChange={(e) => updateAttributes(selectedBlockId, { altText: e.target.value })}
                                                          rows={3}
                                                       />
-                                                      <p className="text-xs text-gray-400 mt-1">Describe the purpose of the image. Leave empty if the image is purely decorative.</p>
+                                                      <p className="text-xs text-slate-400 mt-1">Describe the purpose of the image. Leave empty if the image is purely decorative.</p>
+                                                  </div>
+                                              </div>
+                                          </Accordion>
+                                      )}
+                                      
+                                      {/* Heading Settings */}
+                                      {blocks.find(b => b.id === selectedBlockId)?.type === 'heading' && (
+                                          <Accordion title="Heading Settings" defaultOpen>
+                                              <div>
+                                                  <label className="block text-xs font-bold text-slate-500 mb-2 uppercase">Level</label>
+                                                  <div className="flex space-x-1">
+                                                      {[1,2,3,4,5,6].map(level => (
+                                                          <button 
+                                                              key={level}
+                                                              onClick={() => updateAttributes(selectedBlockId, { level: level as any })}
+                                                              className={`w-8 h-8 flex items-center justify-center border rounded hover:bg-slate-50 ${blocks.find(b => b.id === selectedBlockId)?.attributes.level === level ? 'bg-slate-900 text-white border-slate-900' : 'text-slate-600 border-slate-200'}`}
+                                                          >
+                                                              H{level}
+                                                          </button>
+                                                      ))}
                                                   </div>
                                               </div>
                                           </Accordion>
@@ -885,13 +957,13 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
 
                                       <Accordion title="Advanced">
                                           <div>
-                                              <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">HTML Anchor</label>
-                                              <input className="w-full border border-gray-300 rounded p-1.5 text-sm bg-white" />
+                                              <label className="block text-xs font-bold text-slate-500 mb-1 uppercase">HTML Anchor</label>
+                                              <input className="w-full border border-slate-300 rounded p-1.5 text-sm bg-white" />
                                           </div>
                                       </Accordion>
                                   </>
                               ) : (
-                                  <div className="p-8 text-center text-gray-500 text-sm">
+                                  <div className="p-8 text-center text-slate-500 text-sm">
                                       No block selected.
                                   </div>
                               )}
