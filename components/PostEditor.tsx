@@ -118,6 +118,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   // Focus active block
   useEffect(() => {
     if (activeBlockId && blockRefs.current[activeBlockId]) {
+      // Small timeout to allow render
       setTimeout(() => {
          blockRefs.current[activeBlockId]?.focus();
       }, 10);
@@ -215,7 +216,14 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   const handleKeyDown = (e: KeyboardEvent, blockId: string) => {
      if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        addBlock('paragraph', blockId);
+        const currentBlock = blocks.find(b => b.id === blockId);
+        
+        // If in a list, Enter creates another list item
+        if (currentBlock?.type === 'list') {
+           addBlock('list', blockId);
+        } else {
+           addBlock('paragraph', blockId);
+        }
      }
      if (e.key === 'Backspace') {
         const block = blocks.find(b => b.id === blockId);
@@ -404,21 +412,21 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
 
          {/* 2. EDITOR CANVAS */}
          <div className="flex-grow overflow-y-auto custom-scrollbar bg-[#f0f0f1] flex justify-center perspective-1000" onClick={() => { setInserterOpen(false); setTransformMenuOpen(false); }}>
-            <div className="w-full max-w-[720px] my-8 mx-4 md:mx-auto bg-white min-h-[calc(100vh-100px)] shadow-sm px-8 md:px-16 py-16 animate-fade-in-up transition-all relative">
+            <div className="w-full max-w-3xl my-8 mx-4 md:mx-auto bg-white min-h-[calc(100vh-100px)] shadow-sm px-8 md:px-12 py-16 animate-fade-in-up transition-all relative">
                
                <textarea
                   placeholder="Add title"
-                  className="w-full text-4xl font-serif font-bold text-gray-900 placeholder-gray-400 border-none focus:ring-0 outline-none p-0 mb-8 bg-transparent resize-none overflow-hidden appearance-none"
+                  className="w-full text-5xl font-black text-gray-900 placeholder-gray-300 border-none focus:ring-0 outline-none p-0 mb-8 bg-transparent resize-none overflow-hidden appearance-none leading-tight"
                   value={formData.title}
                   onChange={(e) => {
                      setFormData({...formData, title: e.target.value});
                      autoResizeTextarea(e.target);
                   }}
                   rows={1}
-                  style={{ height: 'auto', minHeight: '3rem' }}
+                  style={{ height: 'auto', minHeight: '4rem' }}
                />
 
-               <div className="space-y-4">
+               <div className="space-y-6">
                   {blocks.map((block, index) => (
                      <div key={block.id} className="relative group">
                         
@@ -489,7 +497,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                     }}
                                     onKeyDown={(e) => handleKeyDown(e, block.id)}
                                     placeholder={activeBlockId === block.id && !block.content ? "Type / to choose a block" : ""}
-                                    className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-gray-800 leading-relaxed p-0 m-0 overflow-hidden appearance-none ${fontSizeClass(block.settings?.fontSize)} text-${block.settings?.align || 'left'}`}
+                                    className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-gray-800 leading-relaxed p-0 m-0 overflow-hidden appearance-none text-lg ${fontSizeClass(block.settings?.fontSize)} text-${block.settings?.align || 'left'}`}
                                     rows={1}
                                  />
                               </div>
@@ -504,15 +512,15 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                     autoResizeTextarea(e.target);
                                  }}
                                  onKeyDown={(e) => handleKeyDown(e, block.id)}
-                                 className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent font-bold text-gray-900 p-0 m-0 overflow-hidden appearance-none text-${block.settings?.align || 'left'} ${block.settings?.level === 2 ? 'text-4xl mt-8 mb-4 leading-tight' : 'text-3xl mt-6 mb-3 leading-tight'}`}
+                                 className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent font-bold text-gray-900 p-0 m-0 overflow-hidden appearance-none text-${block.settings?.align || 'left'} ${block.settings?.level === 2 ? 'text-3xl mt-8 mb-4 leading-tight' : 'text-2xl mt-6 mb-3 leading-tight'}`}
                                  placeholder="Heading"
                                  rows={1}
                               />
                            )}
 
                            {block.type === 'quote' && (
-                              <div className="flex my-4">
-                                 <div className="w-1 bg-black mr-4 self-stretch rounded"></div>
+                              <div className="flex my-6">
+                                 <div className="w-1 bg-black mr-6 self-stretch rounded"></div>
                                  <textarea
                                     ref={el => blockRefs.current[block.id] = el}
                                     value={block.content}
@@ -529,7 +537,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                            )}
 
                            {block.type === 'image' && (
-                              <div className="bg-gray-50 rounded border border-gray-200 p-1 my-4">
+                              <div className="bg-gray-50 rounded border border-gray-200 p-1 my-6">
                                  {block.content ? (
                                     <div className="relative">
                                        <img src={block.content} className="max-w-full h-auto mx-auto rounded" />
@@ -556,7 +564,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
 
                            {block.type === 'list' && (
                               <div className="flex items-start pl-2 mb-2">
-                                 <span className="mr-3 text-black text-xl leading-none mt-1">•</span>
+                                 <span className="mr-3 text-black text-xl leading-relaxed mt-0 select-none">•</span>
                                  <textarea
                                     ref={el => blockRefs.current[block.id] = el}
                                     value={block.content.replace(/^[-*]\s/, '')}
@@ -565,7 +573,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                        autoResizeTextarea(e.target);
                                     }}
                                     onKeyDown={(e) => handleKeyDown(e, block.id)}
-                                    className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-gray-800 leading-relaxed p-0 m-0 overflow-hidden appearance-none ${fontSizeClass(block.settings?.fontSize)}`}
+                                    className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-gray-800 leading-relaxed p-0 m-0 overflow-hidden appearance-none text-lg ${fontSizeClass(block.settings?.fontSize)}`}
                                     rows={1}
                                  />
                               </div>
@@ -573,7 +581,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
 
                            {/* SLASH COMMAND MENU */}
                            {slashMenuBlockId === block.id && (
-                              <div className="absolute top-8 left-0 z-30 bg-white border border-gray-200 rounded-lg shadow-xl w-64 animate-fade-in-down">
+                              <div className="absolute top-10 left-0 z-30 bg-white border border-gray-200 rounded-lg shadow-xl w-64 animate-fade-in-down">
                                  <div className="p-2 text-xs font-bold text-gray-500 uppercase bg-gray-50 rounded-t-lg">Turn into</div>
                                  <button onClick={() => transformBlock(block.id, 'heading')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><Type size={16} className="mr-2"/> Heading</button>
                                  <button onClick={() => transformBlock(block.id, 'list')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><List size={16} className="mr-2"/> List</button>
