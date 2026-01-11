@@ -5,7 +5,7 @@ import {
   Type, Quote, List, Trash2, ArrowUp, ArrowDown, Bold, Italic, Link as LinkIcon,
   AlignCenter, Youtube, Video, MoreHorizontal, Layout, Minus, Move, Check, AlignRight,
   Monitor, Tablet, Smartphone, Eye, ExternalLink, ChevronLeft, ChevronRight, Sparkles,
-  BarChart2, FileText, User, MessageSquare, Calendar
+  BarChart2, FileText, User, MessageSquare, Calendar, Sliders
 } from 'lucide-react';
 
 interface PostEditorProps {
@@ -143,7 +143,7 @@ const Accordion: React.FC<{ title: string; children: React.ReactNode; defaultOpe
   const [isOpen, setIsOpen] = useState(defaultOpen);
   return (
     <div className={`border-b border-gray-200 ${className}`}>
-      <button onClick={() => setIsOpen(!isOpen)} className="w-full flex justify-between items-center py-3 px-4 text-sm font-semibold text-gray-800 bg-white hover:bg-gray-50 transition-colors">
+      <button onClick={() => setIsOpen(!isOpen)} className="w-full flex justify-between items-center py-3 px-4 text-[13px] font-semibold text-gray-800 bg-white hover:bg-gray-50 transition-colors uppercase tracking-wide">
          {title}
          <ChevronDown size={16} className={`transform transition-transform duration-200 text-gray-500 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
@@ -405,7 +405,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
 
   const FloatingToolbar = ({ block }: { block: Block }) => (
       <div className="absolute -top-14 left-0 z-30 flex items-center bg-white border border-slate-200 shadow-lg rounded-lg p-1 animate-fade-in-up select-none">
-          {/* ... (Simulated Toolbar content, similar to previous version but kept minimal for brevity in this specific diff if preferred, or keep full logic) */}
           <div className="flex items-center mr-1 border-r border-slate-200 pr-1">
               <button className="p-2 hover:bg-slate-100 rounded text-slate-700" title="Change block type">
                   {block.type === 'heading' ? <Type size={18}/> : 
@@ -439,7 +438,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
               
               <button 
                  onClick={() => setInserterOpen(!inserterOpen)}
-                 className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${inserterOpen ? 'bg-slate-900 text-white' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                 className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${inserterOpen ? 'bg-slate-900 text-white' : 'bg-[#2271b1] text-white hover:bg-[#135e96]'}`}
                  title="Add Block"
               >
                   <Plus size={22} strokeWidth={2.5} />
@@ -450,24 +449,29 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
               <button className="w-8 h-8 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><List size={18}/></button>
           </div>
 
-          <div className="flex-1 flex justify-center">
-             <div className="flex items-center text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded hover:bg-slate-200 cursor-pointer">
-                 {docSettings.title || 'No title'} <span className="mx-1 text-slate-400">-</span> Post
+          <div className="flex-1 flex justify-center px-4">
+             <div className="flex items-center justify-between w-full max-w-xl bg-[#f0f0f1] rounded px-4 py-1.5 text-sm text-[#1e1e1e] cursor-pointer hover:bg-slate-200 transition-colors">
+                 <div className="flex items-center">
+                    <span className="font-medium opacity-50">{docSettings.title || 'No title'}</span>
+                    <span className="mx-2 text-slate-400">·</span>
+                    <span>Post</span>
+                 </div>
+                 <span className="text-slate-400 text-xs">Ctrl+K</span>
              </div>
           </div>
 
-          <div className="flex items-center space-x-2">
-              <button className="text-sm font-medium text-slate-500 hover:text-slate-900 px-2 py-1.5 rounded hover:bg-slate-50">Save draft</button>
+          <div className="flex items-center space-x-3">
+              <span className="text-xs font-medium text-slate-400 hidden md:block">Saved</span>
               
               <button className="w-9 h-9 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><Monitor size={18}/></button>
               
               {/* Rank Math Badges */}
-              <div className="flex items-center space-x-1 border-l border-r border-gray-200 px-2 mx-1 h-8">
-                  <div className="flex items-center bg-red-50 text-red-600 border border-red-200 rounded px-1.5 py-0.5 text-xs font-bold cursor-pointer">
-                      <BarChart2 size={12} className="mr-1"/> 4 / 100
+              <div className="flex items-center space-x-2 border-l border-r border-gray-200 px-3 mx-1 h-8">
+                  <div className="flex items-center bg-red-50 text-red-600 border border-red-200 rounded px-2 py-0.5 text-xs font-bold cursor-pointer hover:bg-red-100 transition-colors">
+                      <BarChart2 size={13} className="mr-1.5"/> 9 / 100
                   </div>
-                  <div className="flex items-center bg-pink-50 text-pink-600 border border-pink-200 rounded px-1.5 py-0.5 text-xs font-bold cursor-pointer">
-                      <Sparkles size={12} className="mr-1"/> 0 / 100
+                  <div className="flex items-center bg-pink-50 text-pink-600 border border-pink-200 rounded px-2 py-0.5 text-xs font-bold cursor-pointer hover:bg-pink-100 transition-colors">
+                      <Sparkles size={13} className="mr-1.5"/> 0 / 100
                   </div>
               </div>
 
@@ -543,7 +547,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                   <div className="mb-6">
                     <textarea
                         placeholder="Add Title"
-                        className="w-full text-5xl font-black text-[#1e1e1e] placeholder-gray-400 border-none focus:ring-0 outline-none p-0 bg-transparent resize-none overflow-hidden appearance-none leading-tight font-sans"
+                        className="w-full text-5xl font-bold text-[#1e1e1e] placeholder-[#1e1e1e]/50 border-none focus:ring-0 outline-none p-0 bg-transparent resize-none overflow-hidden appearance-none leading-tight font-sans"
                         value={docSettings.title}
                         onChange={(e) => {
                             setDocSettings({ ...docSettings, title: e.target.value });
@@ -586,7 +590,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                           <div className="relative">
                                             {/* Placeholder */}
                                             {isSelected && !block.content && (
-                                                <div className="absolute top-0 left-0 text-slate-400 pointer-events-none text-lg select-none flex items-center font-serif">
+                                                <div className="absolute top-0 left-0 text-slate-500 pointer-events-none text-lg select-none flex items-center font-serif">
                                                     <span>Type / to choose a block or // to use Content AI</span>
                                                 </div>
                                             )}
@@ -594,7 +598,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                             {/* Inline Appender (Right Side - Black Square) */}
                                             {isSelected && !block.content && (
                                                 <button 
-                                                    className="absolute right-0 top-1/2 -translate-y-1/2 p-1 bg-black text-white rounded-[4px] hover:bg-slate-800 transition-colors z-30"
+                                                    className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 bg-black text-white rounded-[4px] hover:bg-slate-800 transition-colors z-30"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         setInserterOpen(true);
@@ -830,7 +834,12 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                       <button className="text-[#2271b1] font-medium">Standard</button>
                                   </div>
                                   
-                                  <button className="w-full border border-red-600 text-red-600 rounded py-2 text-sm font-medium hover:bg-red-50 mt-4">
+                                  <div className="flex items-center text-sm py-2">
+                                     <input type="checkbox" id="lock-date" className="mr-2 rounded border-gray-300 text-[#2271b1]" />
+                                     <label htmlFor="lock-date" className="text-slate-700">Lock Modified Date</label>
+                                  </div>
+                                  
+                                  <button className="w-full border border-[#d63638] text-[#d63638] rounded py-2 text-sm font-medium hover:bg-red-50 mt-2 transition-colors">
                                       Move to trash
                                   </button>
                               </div>
@@ -894,18 +903,24 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                       </div>
                                       
                                       <Accordion title="Color">
-                                          <div className="space-y-3">
+                                          <div className="space-y-4">
                                               <div>
-                                                  <div className="flex justify-between items-center mb-1">
-                                                     <span className="text-xs font-medium text-slate-700">Text</span>
-                                                     <div className="w-5 h-5 rounded-full border border-gray-300 bg-black cursor-pointer"></div>
+                                                  <div className="flex justify-between items-center group cursor-pointer">
+                                                     <div className="flex items-center">
+                                                        <div className="w-5 h-5 rounded-full border border-gray-300 flex items-center justify-center mr-2 text-gray-400 group-hover:text-gray-600">
+                                                            <div className="w-px h-full bg-current transform rotate-45"></div>
+                                                        </div>
+                                                        <span className="text-[13px] text-slate-700">Text</span>
+                                                     </div>
                                                   </div>
                                               </div>
                                               <div>
-                                                  <div className="flex justify-between items-center">
-                                                     <span className="text-xs font-medium text-slate-700">Background</span>
-                                                     <div className="w-5 h-5 rounded-full border border-gray-300 bg-white cursor-pointer relative">
-                                                        <div className="absolute inset-0 flex items-center justify-center text-red-500 transform rotate-45 text-xs">\</div>
+                                                  <div className="flex justify-between items-center group cursor-pointer">
+                                                     <div className="flex items-center">
+                                                        <div className="w-5 h-5 rounded-full border border-gray-300 flex items-center justify-center mr-2 text-gray-400 group-hover:text-gray-600">
+                                                            <div className="w-px h-full bg-current transform rotate-45"></div>
+                                                        </div>
+                                                        <span className="text-[13px] text-slate-700">Background</span>
                                                      </div>
                                                   </div>
                                               </div>
@@ -917,8 +932,8 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                              <div className="space-y-4">
                                                  <div>
                                                      <div className="flex justify-between mb-2">
-                                                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Font Size</span>
-                                                        <Settings size={12} className="text-slate-400"/>
+                                                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Font Size</span>
+                                                        <Sliders size={12} className="text-slate-400"/>
                                                      </div>
                                                      <div className="flex border border-gray-300 rounded overflow-hidden">
                                                          {['small', 'normal', 'large', 'huge'].map((size, idx) => (
@@ -934,7 +949,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                                  </div>
                                                  {blocks.find(b => b.id === selectedBlockId)?.type === 'paragraph' && (
                                                      <div className="flex items-center justify-between">
-                                                         <label className="text-sm font-medium text-slate-700">Drop Cap</label>
+                                                         <label className="text-[13px] text-slate-700">Drop Cap</label>
                                                          <button 
                                                             onClick={() => updateAttributes(selectedBlockId, { dropCap: !blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap })}
                                                             className={`w-9 h-5 rounded-full relative transition-colors ${blocks.find(b => b.id === selectedBlockId)?.attributes.dropCap ? 'bg-slate-900' : 'bg-slate-200'}`}
