@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Category, BlogPost } from '../types';
 import { Button } from './Button';
 import { generateBlogPost } from '../services/geminiService';
 import { 
   X, Wand2, Image as ImageIcon, Search, BarChart2, CheckCircle, XCircle, 
-  ChevronDown, Settings, MoreVertical, Undo, Redo, Plus, AlignLeft, Info
+  ChevronDown, Settings, MoreVertical, Undo, Redo, Plus, AlignLeft, Info,
+  Type, Quote, List, Trash2, ArrowUp, ArrowDown, GripVertical
 } from 'lucide-react';
 
 interface PostEditorProps {
@@ -13,6 +14,44 @@ interface PostEditorProps {
   onClose: () => void;
   onSave: (post: BlogPost) => void;
 }
+
+// --- BLOCK TYPES & UTILS ---
+type BlockType = 'paragraph' | 'heading' | 'image' | 'quote' | 'list';
+
+interface Block {
+  id: string;
+  type: BlockType;
+  content: string;
+  level?: 2 | 3; // For headings
+}
+
+const generateId = () => Math.random().toString(36).substr(2, 9);
+
+const parseMarkdownToBlocks = (md: string): Block[] => {
+  if (!md) return [{ id: generateId(), type: 'paragraph', content: '' }];
+  // Split by double newline to separate blocks roughly
+  const lines = md.split(/\n\n+/);
+  return lines.map(line => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('### ')) return { id: generateId(), type: 'heading', level: 3, content: trimmed.replace(/^###\s+/, '') };
+    if (trimmed.startsWith('## ')) return { id: generateId(), type: 'heading', level: 2, content: trimmed.replace(/^##\s+/, '') };
+    if (trimmed.startsWith('> ')) return { id: generateId(), type: 'quote', content: trimmed.replace(/^>\s+/, '') };
+    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) return { id: generateId(), type: 'list', content: trimmed };
+    const imgMatch = trimmed.match(/!\[.*?\]\((.*?)\)/);
+    if (imgMatch) return { id: generateId(), type: 'image', content: imgMatch[1] };
+    return { id: generateId(), type: 'paragraph', content: trimmed };
+  });
+};
+
+const blocksToMarkdown = (blocks: Block[]): string => {
+  return blocks.map(b => {
+    if (b.type === 'heading') return `${'#'.repeat(b.level || 2)} ${b.content}`;
+    if (b.type === 'quote') return `> ${b.content}`;
+    if (b.type === 'image') return `![Image](${b.content})`;
+    if (b.type === 'list') return b.content; 
+    return b.content;
+  }).join('\n\n');
+};
 
 // --- SEO LOGIC HELPER ---
 const calculateSeoScore = (content: string, title: string, keyword: string, description: string) => {
@@ -70,10 +109,12 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     category: Category.FPS,
     coverImage: '',
     excerpt: '',
-    content: '',
     readTime: '5 min read',
     status: 'draft' as 'published' | 'draft'
   });
+
+  const [blocks, setBlocks] = useState<Block[]>([]);
+  const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
 
   // SEO State
   const [seoData, setSeoData] = useState({
@@ -89,6 +130,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   const [showAIPrompt, setShowAIPrompt] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showInserter, setShowInserter] = useState<string | null>(null); // Block ID to insert after
 
   // Initialize
   useEffect(() => {
@@ -99,29 +141,73 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
         category: initialPost.category,
         coverImage: initialPost.coverImage,
         excerpt: initialPost.excerpt,
-        content: initialPost.content,
         readTime: initialPost.readTime,
         status: initialPost.status || 'published'
       });
+      setBlocks(parseMarkdownToBlocks(initialPost.content));
       if (initialPost.seo) {
         setSeoData(initialPost.seo);
       }
+    } else {
+       setBlocks([{ id: generateId(), type: 'paragraph', content: '' }]);
     }
   }, [initialPost]);
 
   // Real-time SEO Scoring
   useEffect(() => {
+    const contentStr = blocksToMarkdown(blocks);
     const score = calculateSeoScore(
-      formData.content, 
+      contentStr, 
       seoData.metaTitle || formData.title, 
       seoData.focusKeyword, 
       seoData.metaDescription || formData.excerpt
     );
     setSeoData(prev => ({ ...prev, seoScore: score }));
-  }, [formData.content, formData.title, formData.excerpt, seoData.focusKeyword, seoData.metaTitle, seoData.metaDescription]);
+  }, [blocks, formData.title, formData.excerpt, seoData.focusKeyword, seoData.metaTitle, seoData.metaDescription]);
 
   const updateField = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  // Block Operations
+  const updateBlock = (id: string, content: string) => {
+    setBlocks(prev => prev.map(b => b.id === id ? { ...b, content } : b));
+  };
+
+  const addBlock = (type: BlockType, afterId?: string) => {
+    const newBlock: Block = { 
+       id: generateId(), 
+       type, 
+       content: '', 
+       level: type === 'heading' ? 2 : undefined 
+    };
+    
+    setBlocks(prev => {
+       if (!afterId) return [...prev, newBlock];
+       const index = prev.findIndex(b => b.id === afterId);
+       const newBlocks = [...prev];
+       newBlocks.splice(index + 1, 0, newBlock);
+       return newBlocks;
+    });
+    setActiveBlockId(newBlock.id);
+    setShowInserter(null);
+  };
+
+  const removeBlock = (id: string) => {
+     setBlocks(prev => prev.filter(b => b.id !== id));
+  };
+
+  const moveBlock = (id: string, direction: 'up' | 'down') => {
+     setBlocks(prev => {
+        const index = prev.findIndex(b => b.id === id);
+        if (direction === 'up' && index === 0) return prev;
+        if (direction === 'down' && index === prev.length - 1) return prev;
+        
+        const newBlocks = [...prev];
+        const swapIndex = direction === 'up' ? index - 1 : index + 1;
+        [newBlocks[index], newBlocks[swapIndex]] = [newBlocks[swapIndex], newBlocks[index]];
+        return newBlocks;
+     });
   };
 
   const handleAIGenerate = async (e: React.FormEvent) => {
@@ -133,10 +219,12 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
         ...prev,
         title: generated.title || prev.title,
         excerpt: generated.excerpt || prev.excerpt,
-        content: generated.content || prev.content,
         readTime: generated.readTime || prev.readTime,
         game: prev.game || 'Esports' 
       }));
+      if (generated.content) {
+         setBlocks(parseMarkdownToBlocks(generated.content));
+      }
       setShowAIPrompt(false);
     } catch (err) {
       alert("AI Generation failed.");
@@ -153,6 +241,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     const newPost: BlogPost = {
       id: initialPost?.id || Date.now().toString(),
       ...formData,
+      content: blocksToMarkdown(blocks),
       coverImage: formData.coverImage || `https://source.unsplash.com/1600x900/?esports,gaming`,
       author: initialPost?.author || {
         name: 'Ganesh',
@@ -165,25 +254,26 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     onSave(newPost);
   };
 
-  const getScoreColor = (score: number) => {
-    if (score >= 80) return 'text-green-500 border-green-500';
-    if (score >= 50) return 'text-yellow-500 border-yellow-500';
-    return 'text-red-500 border-red-500';
-  };
-
   const getScoreBg = (score: number) => {
     if (score >= 80) return 'bg-green-500';
     if (score >= 50) return 'bg-yellow-500';
     return 'bg-red-500';
   };
 
+  const getScoreColor = (score: number) => {
+     if (score >= 80) return 'text-green-500 border-green-500';
+     if (score >= 50) return 'text-yellow-500 border-yellow-500';
+     return 'text-red-500 border-red-500';
+  };
+
   const renderSeoChecklist = () => {
+    const contentStr = blocksToMarkdown(blocks);
     const checks = [
       { label: "Focus Keyword in Title", valid: (seoData.metaTitle || formData.title).toLowerCase().includes(seoData.focusKeyword.toLowerCase()) },
       { label: "Focus Keyword in Meta Description", valid: (seoData.metaDescription || formData.excerpt).toLowerCase().includes(seoData.focusKeyword.toLowerCase()) },
-      { label: "Content Length (>600 words)", valid: formData.content.split(' ').length > 600 },
+      { label: "Content Length (>600 words)", valid: contentStr.split(' ').length > 600 },
       { label: "Title Length (40-60 chars)", valid: (seoData.metaTitle || formData.title).length >= 40 && (seoData.metaTitle || formData.title).length <= 60 },
-      { label: "Keyword Density", valid: (formData.content.match(new RegExp(seoData.focusKeyword, "gi")) || []).length > 0 },
+      { label: "Keyword Density", valid: (contentStr.match(new RegExp(seoData.focusKeyword, "gi")) || []).length > 0 },
     ];
 
     if (!seoData.focusKeyword) return <p className="text-gray-500 text-sm italic">Enter a focus keyword to see analysis.</p>;
@@ -200,6 +290,127 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     );
   };
 
+  // Block Component
+  const BlockRenderer: React.FC<{ block: Block }> = ({ block }) => {
+     const isActive = activeBlockId === block.id;
+
+     return (
+        <div 
+           className={`group relative mb-4 transition-all ${isActive ? 'ring-2 ring-blue-100 rounded-lg -mx-2 px-2 py-1' : 'hover:bg-gray-50/50'}`}
+           onClick={(e) => { e.stopPropagation(); setActiveBlockId(block.id); }}
+        >
+           {/* Block Controls */}
+           {isActive && (
+              <div className="absolute -top-10 left-0 bg-white shadow-lg border border-gray-200 rounded-lg flex items-center p-1 z-10 animate-fade-in-up">
+                 <button onClick={() => moveBlock(block.id, 'up')} className="p-1.5 hover:bg-gray-100 rounded text-gray-600" title="Move Up"><ArrowUp size={16}/></button>
+                 <button onClick={() => moveBlock(block.id, 'down')} className="p-1.5 hover:bg-gray-100 rounded text-gray-600" title="Move Down"><ArrowDown size={16}/></button>
+                 <div className="w-px h-4 bg-gray-200 mx-1"></div>
+                 <button onClick={() => removeBlock(block.id)} className="p-1.5 hover:bg-red-50 rounded text-red-500" title="Delete"><Trash2 size={16}/></button>
+              </div>
+           )}
+
+           {/* Content */}
+           <div className="relative">
+              {block.type === 'paragraph' && (
+                 <textarea
+                    className="w-full bg-transparent resize-none outline-none text-gray-800 leading-relaxed overflow-hidden"
+                    placeholder="Type / to choose a block"
+                    value={block.content}
+                    onChange={(e) => {
+                       updateBlock(block.id, e.target.value);
+                       e.target.style.height = 'auto';
+                       e.target.style.height = e.target.scrollHeight + 'px';
+                    }}
+                    onFocus={(e) => {
+                       e.target.style.height = 'auto';
+                       e.target.style.height = e.target.scrollHeight + 'px';
+                    }}
+                    ref={el => { if(el) el.style.height = el.scrollHeight + 'px' }}
+                 />
+              )}
+              {block.type === 'heading' && (
+                 <input
+                    className={`w-full bg-transparent outline-none font-bold text-gray-900 ${block.level === 2 ? 'text-3xl mt-4 mb-2' : 'text-2xl mt-3 mb-1'}`}
+                    placeholder={`Heading ${block.level}`}
+                    value={block.content}
+                    onChange={(e) => updateBlock(block.id, e.target.value)}
+                 />
+              )}
+              {block.type === 'quote' && (
+                 <div className="flex">
+                    <div className="w-1 bg-black mr-4 flex-shrink-0"></div>
+                    <textarea
+                       className="w-full bg-transparent resize-none outline-none text-xl italic text-gray-600 leading-relaxed overflow-hidden"
+                       placeholder="Quote..."
+                       value={block.content}
+                       onChange={(e) => updateBlock(block.id, e.target.value)}
+                       ref={el => { if(el) el.style.height = el.scrollHeight + 'px' }}
+                    />
+                 </div>
+              )}
+              {block.type === 'list' && (
+                 <div className="flex items-start">
+                    <span className="mr-2 mt-1.5 text-black">•</span>
+                    <textarea
+                       className="w-full bg-transparent resize-none outline-none text-gray-800 leading-relaxed overflow-hidden"
+                       value={block.content.replace(/^[-*]\s/, '')}
+                       onChange={(e) => updateBlock(block.id, `- ${e.target.value}`)}
+                       ref={el => { if(el) el.style.height = el.scrollHeight + 'px' }}
+                    />
+                 </div>
+              )}
+              {block.type === 'image' && (
+                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-2">
+                    {block.content ? (
+                       <div className="relative group/img">
+                          <img src={block.content} className="max-w-full h-auto rounded mx-auto" alt="Block content" />
+                          <button 
+                             onClick={() => updateBlock(block.id, '')}
+                             className="absolute top-2 right-2 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover/img:opacity-100 transition-opacity"
+                          >
+                             <X size={16}/>
+                          </button>
+                       </div>
+                    ) : (
+                       <div className="p-8 text-center border-2 border-dashed border-gray-300 rounded">
+                          <ImageIcon className="mx-auto text-gray-400 mb-2" size={32}/>
+                          <input 
+                             className="w-full bg-white border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+                             placeholder="Paste image URL here..."
+                             value={block.content}
+                             onChange={(e) => updateBlock(block.id, e.target.value)}
+                             autoFocus
+                          />
+                       </div>
+                    )}
+                 </div>
+              )}
+           </div>
+
+           {/* Add Block Trigger (Bottom of block) */}
+           <div className="h-4 -mb-2 flex justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+               <button 
+                  onClick={() => setShowInserter(showInserter === block.id ? null : block.id)}
+                  className="bg-gray-900 text-white rounded-full p-1 shadow-sm hover:scale-110 transition-transform"
+               >
+                  <Plus size={14} />
+               </button>
+           </div>
+
+           {/* Inserter Popup */}
+           {showInserter === block.id && (
+              <div className="absolute left-1/2 transform -translate-x-1/2 top-full mt-2 bg-white shadow-xl border border-gray-200 rounded-lg p-2 z-20 w-64 flex flex-wrap gap-2 animate-fade-in-down">
+                 <button onClick={() => addBlock('paragraph', block.id)} className="flex flex-col items-center justify-center w-12 h-12 hover:bg-gray-100 rounded text-gray-700 text-[10px]"><AlignLeft size={18}/> Text</button>
+                 <button onClick={() => addBlock('heading', block.id)} className="flex flex-col items-center justify-center w-12 h-12 hover:bg-gray-100 rounded text-gray-700 text-[10px]"><Type size={18}/> Head</button>
+                 <button onClick={() => addBlock('image', block.id)} className="flex flex-col items-center justify-center w-12 h-12 hover:bg-gray-100 rounded text-gray-700 text-[10px]"><ImageIcon size={18}/> Img</button>
+                 <button onClick={() => addBlock('list', block.id)} className="flex flex-col items-center justify-center w-12 h-12 hover:bg-gray-100 rounded text-gray-700 text-[10px]"><List size={18}/> List</button>
+                 <button onClick={() => addBlock('quote', block.id)} className="flex flex-col items-center justify-center w-12 h-12 hover:bg-gray-100 rounded text-gray-700 text-[10px]"><Quote size={18}/> Quote</button>
+              </div>
+           )}
+        </div>
+     );
+  };
+
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-[#f0f0f1] font-sans text-gray-900">
       
@@ -209,7 +420,9 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
             <button onClick={onClose} className="p-2 hover:bg-black hover:text-white rounded transition-colors text-black bg-black/5" title="Close Editor">
                <div className="w-5 h-5 flex items-center justify-center font-bold font-serif">W</div>
             </button>
-            <button className="p-2 hover:bg-gray-100 rounded text-blue-600"><Plus size={24} /></button>
+            <div className="relative">
+               <button onClick={() => addBlock('paragraph')} className="p-2 hover:bg-gray-100 rounded text-blue-600 bg-blue-50 mx-2" title="Add Block"><Plus size={24} /></button>
+            </div>
             <button className="p-2 hover:bg-gray-100 rounded text-gray-600 hidden sm:block"><Undo size={20} /></button>
             <button className="p-2 hover:bg-gray-100 rounded text-gray-600 hidden sm:block"><Redo size={20} /></button>
             <button className="p-2 hover:bg-gray-100 rounded text-gray-600 hidden md:block"><Info size={20} /></button>
@@ -248,7 +461,10 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
       <div className="flex-grow flex overflow-hidden relative">
         
         {/* 2. EDITOR CANVAS */}
-        <div className="flex-grow overflow-y-auto custom-scrollbar flex justify-center bg-[#f0f0f1] relative" onClick={() => { if(window.innerWidth < 768) setSidebarOpen(false); }}>
+        <div 
+            className="flex-grow overflow-y-auto custom-scrollbar flex justify-center bg-[#f0f0f1] relative" 
+            onClick={() => { if(window.innerWidth < 768) setSidebarOpen(false); }}
+         >
            <div className="w-full max-w-[840px] my-8 mx-4 md:mx-auto bg-white min-h-[calc(100vh-100px)] shadow-sm px-8 md:px-16 py-12 relative animate-fade-in-up">
               
               {/* AI Button Floating */}
@@ -276,24 +492,34 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                 </div>
               )}
 
-              <div className="space-y-6">
-                 {/* Title Block */}
-                 <input 
-                    type="text" 
-                    placeholder="Add title"
-                    className="w-full bg-transparent border-none text-4xl md:text-5xl font-bold text-gray-900 placeholder-gray-400 focus:ring-0 px-0"
-                    value={formData.title}
-                    onChange={(e) => updateField('title', e.target.value)}
-                    autoFocus
-                 />
+              <div className="space-y-6 pb-20">
+                 {/* Title Block (Always at top) */}
+                 <div className="mb-8 group">
+                    <input 
+                       type="text" 
+                       placeholder="Add title"
+                       className="w-full bg-transparent border-none text-4xl md:text-5xl font-black text-gray-900 placeholder-gray-400 focus:ring-0 px-0 outline-none"
+                       value={formData.title}
+                       onChange={(e) => updateField('title', e.target.value)}
+                       autoFocus
+                    />
+                 </div>
                  
-                 {/* Content Block (Simulated) */}
-                 <textarea 
-                    placeholder="Type / to choose a block"
-                    className="w-full bg-transparent border-none text-lg text-gray-800 placeholder-gray-400 focus:ring-0 px-0 min-h-[600px] resize-none leading-relaxed font-serif"
-                    value={formData.content}
-                    onChange={(e) => updateField('content', e.target.value)}
-                 />
+                 {/* Dynamic Blocks */}
+                 {blocks.map(block => (
+                    <BlockRenderer key={block.id} block={block} />
+                 ))}
+
+                 {/* Empty State / Bottom Click Area */}
+                 {blocks.length === 0 && (
+                    <div 
+                       className="text-gray-400 italic cursor-text p-4 border-2 border-dashed border-transparent hover:border-gray-200 rounded"
+                       onClick={() => addBlock('paragraph')}
+                    >
+                       Start writing or type / to choose a block
+                    </div>
+                 )}
+                 <div className="h-20" onClick={() => addBlock('paragraph')}></div>
               </div>
            </div>
         </div>
