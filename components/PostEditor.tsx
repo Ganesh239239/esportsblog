@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, KeyboardEvent } from 'react';
 import { Category, BlogPost } from '../types';
-import { Button } from './Button';
 import { generateBlogPost } from '../services/geminiService';
 import { 
   X, Wand2, Image as ImageIcon, Search, BarChart2, CheckCircle, XCircle, 
@@ -122,7 +121,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   // Focus active block
   useEffect(() => {
     if (activeBlockId && blockRefs.current[activeBlockId]) {
-      // Small timeout to allow render
       setTimeout(() => {
          blockRefs.current[activeBlockId]?.focus();
       }, 10);
@@ -276,6 +274,25 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
           el.setSelectionRange(start + symbol.length, end + symbol.length);
       }, 0);
   };
+  
+  const insertLink = (blockId: string) => {
+    const url = prompt("Enter URL:");
+    if (!url) return;
+    
+    const el = blockRefs.current[blockId] as HTMLTextAreaElement;
+    if (!el) return;
+    
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const text = el.value;
+    
+    const selected = text.substring(start, end);
+    // If no text selected, insert the raw url, otherwise make it a markdown link
+    const linkText = selected || 'link';
+    const newContent = `${text.substring(0, start)}[${linkText}](${url})${text.substring(end)}`;
+    
+    updateBlock(blockId, { content: newContent });
+  };
 
   const handleSave = () => {
     if (!formData.title) {
@@ -411,7 +428,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                         
                         {/* BLOCK FLOATING TOOLBAR (Gutenberg Style) */}
                         {activeBlockId === block.id && (
-                           <div className="absolute -top-12 left-0 bg-white shadow-lg border border-gray-200 rounded flex items-center p-1 z-30 animate-fade-in-up">
+                           <div className="absolute -top-14 left-0 bg-white shadow-xl border border-gray-200 rounded flex items-center p-1 z-50 animate-fade-in-up select-none">
                               {/* Transform Menu Trigger */}
                               <div className="relative">
                                  <button 
@@ -422,7 +439,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                     {renderBlockIcon(block.type)}
                                  </button>
                                  {transformMenuOpen && (
-                                    <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded shadow-xl w-48 py-1 z-40">
+                                    <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded shadow-xl w-48 py-1 z-[60]">
                                        <div className="px-3 py-2 text-xs font-bold text-gray-500 uppercase">Transform to</div>
                                        <button onClick={() => transformBlock(block.id, 'paragraph')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><AlignLeft size={16} className="mr-2"/> Paragraph</button>
                                        <button onClick={() => transformBlock(block.id, 'heading')} className="w-full text-left px-4 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center text-sm"><Type size={16} className="mr-2"/> Heading</button>
@@ -454,6 +471,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                               <div className="w-px h-4 bg-gray-200 mx-1"></div>
                               <button onClick={() => insertMarkdown(block.id, '**')} className="p-1.5 hover:bg-gray-100 rounded text-gray-700 font-bold"><Bold size={16}/></button>
                               <button onClick={() => insertMarkdown(block.id, '*')} className="p-1.5 hover:bg-gray-100 rounded text-gray-700 italic"><Italic size={16}/></button>
+                              <button onClick={() => insertLink(block.id)} className="p-1.5 hover:bg-gray-100 rounded text-gray-700"><LinkIcon size={16}/></button>
                               
                               <div className="w-px h-4 bg-gray-200 mx-1"></div>
                               <button onClick={() => deleteBlock(block.id)} className="p-1.5 hover:bg-red-50 rounded text-red-500"><Trash2 size={16}/></button>
