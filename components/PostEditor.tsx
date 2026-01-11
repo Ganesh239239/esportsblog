@@ -4,7 +4,7 @@ import {
   X, Image as ImageIcon, Search, ChevronDown, Settings, Undo, Redo, Plus, AlignLeft,
   Type, Quote, List, Trash2, ArrowUp, ArrowDown, Bold, Italic, Link as LinkIcon,
   AlignCenter, Youtube, Video, MoreHorizontal, Layout, Minus, Move, Check, AlignRight,
-  Monitor, Tablet, Smartphone, Eye, ExternalLink, ChevronLeft
+  Monitor, Tablet, Smartphone, Eye, ExternalLink, ChevronLeft, ChevronRight
 } from 'lucide-react';
 
 interface PostEditorProps {
@@ -43,7 +43,6 @@ const parseMarkdownToBlocks = (md: string): Block[] => {
   if (!md) return [{ id: generateId(), type: 'paragraph', content: '', attributes: {} }];
   
   const blocks: Block[] = [];
-  // Split by double newline to separate blocks roughly
   const lines = md.split(/\n\n+/);
   
   lines.forEach(line => {
@@ -70,9 +69,6 @@ const parseMarkdownToBlocks = (md: string): Block[] => {
          attributes: {} 
        });
     } else if (trimmed.match(/^[-*]\s/)) {
-       // Simple list detection (handling single lines as separate list items for now for simplicity)
-       // A real parser would group them. Here we treat each bullet line as a block if split by newline.
-       // Since we split by \n\n, a whole list might be one chunk. Let's split it internally.
        const items = trimmed.split('\n');
        items.forEach(item => {
           blocks.push({ 
@@ -95,7 +91,6 @@ const parseMarkdownToBlocks = (md: string): Block[] => {
     } else if (trimmed.match(/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\/.+$/)) {
          blocks.push({ id: generateId(), type: 'video', content: trimmed, attributes: {} });
     } else {
-       // Default paragraph
        blocks.push({ id: generateId(), type: 'paragraph', content: trimmed, attributes: {} });
     }
   });
@@ -199,7 +194,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   // Focus Management
   useEffect(() => {
     if (selectedBlockId && blockRefs.current[selectedBlockId]) {
-      // Intentionally empty: We only focus on creation or specific actions to avoid fighting user cursor
+      // Intentionally empty
     }
   }, [selectedBlockId]);
 
@@ -209,7 +204,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     setBlocks(prev => prev.map(b => {
       if (b.id !== id) return b;
       
-      // Slash Command Detection
       if (updates.content !== undefined) {
          if (updates.content === '/') {
             setSlashMenu({ blockId: id });
@@ -264,7 +258,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
        const idx = prev.findIndex(b => b.id === id);
        const copy = prev.filter(b => b.id !== id);
        
-       // Focus previous or next
        const nextId = copy[idx] ? copy[idx].id : (copy[idx - 1] ? copy[idx - 1].id : null);
        if (nextId) {
          setSelectedBlockId(nextId);
@@ -280,17 +273,14 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
         const el = e.currentTarget as HTMLTextAreaElement;
         const start = el.selectionStart;
         
-        // Split block logic
         const before = block.content.substring(0, start);
         const after = block.content.substring(start);
         
-        // Update current
         updateBlock(block.id, { content: before });
         
-        // Create next
         const newBlock: Block = {
            id: generateId(),
-           type: 'paragraph', // Always split to paragraph
+           type: 'paragraph',
            content: after,
            attributes: {}
         };
@@ -321,7 +311,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
              const prevBlock = blocks[idx - 1];
              const prevLen = prevBlock.content.length;
              
-             // Merge
              updateBlock(prevBlock.id, { content: prevBlock.content + block.content });
              removeBlock(block.id);
              
@@ -338,7 +327,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     
     if (e.key === 'ArrowUp') {
        const el = e.currentTarget as HTMLTextAreaElement;
-       if (el.selectionStart === 0 || block.type !== 'paragraph') { // Simplified check
+       if (el.selectionStart === 0 || block.type !== 'paragraph') {
           const idx = blocks.findIndex(b => b.id === block.id);
           if (idx > 0) {
              e.preventDefault();
@@ -371,31 +360,48 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
 
   // --- RENDER HELPERS ---
 
-  const BlockInserter = () => (
-      <div className="grid grid-cols-2 gap-2">
-         {[
-             { type: 'paragraph', icon: AlignLeft, label: 'Paragraph' },
-             { type: 'heading', icon: Type, label: 'Heading' },
-             { type: 'image', icon: ImageIcon, label: 'Image' },
-             { type: 'list', icon: List, label: 'List' },
-             { type: 'quote', icon: Quote, label: 'Quote' },
-             { type: 'video', icon: Video, label: 'Video' },
-             { type: 'separator', icon: Minus, label: 'Separator' },
-         ].map(item => (
-             <button 
-                key={item.type}
-                onClick={() => addBlock(item.type as BlockType, selectedBlockId || undefined)}
-                className="flex flex-col items-center justify-center p-4 border border-slate-200 rounded hover:border-blue-500 hover:bg-slate-50 transition-all text-center h-24"
-             >
-                 <item.icon className="text-slate-800 mb-2" size={24} />
-                 <span className="text-xs font-medium text-slate-700">{item.label}</span>
-             </button>
+  const BlockInserter = () => {
+    const categories = [
+      { name: 'Text', items: [
+        { type: 'paragraph', icon: AlignLeft, label: 'Paragraph' },
+        { type: 'heading', icon: Type, label: 'Heading' },
+        { type: 'list', icon: List, label: 'List' },
+        { type: 'quote', icon: Quote, label: 'Quote' },
+      ]},
+      { name: 'Media', items: [
+        { type: 'image', icon: ImageIcon, label: 'Image' },
+        { type: 'video', icon: Video, label: 'Video' },
+      ]},
+      { name: 'Design', items: [
+        { type: 'separator', icon: Minus, label: 'Separator' },
+      ]}
+    ];
+
+    return (
+      <div className="space-y-6 pb-20">
+         {categories.map((cat) => (
+           <div key={cat.name}>
+             <h3 className="text-xs font-bold text-slate-500 uppercase mb-3 tracking-wide px-1">{cat.name}</h3>
+             <div className="grid grid-cols-2 gap-2">
+               {cat.items.map(item => (
+                 <button 
+                    key={item.type}
+                    onClick={() => addBlock(item.type as BlockType, selectedBlockId || undefined)}
+                    className="flex flex-col items-center justify-center p-3 border border-slate-200 rounded hover:border-slate-800 hover:bg-slate-50 transition-all text-center h-20 group"
+                 >
+                     <item.icon className="text-slate-800 mb-2 group-hover:scale-110 transition-transform" size={24} strokeWidth={1.5} />
+                     <span className="text-xs font-medium text-slate-700">{item.label}</span>
+                 </button>
+               ))}
+             </div>
+           </div>
          ))}
       </div>
-  );
+    );
+  };
 
   const FloatingToolbar = ({ block }: { block: Block }) => (
-      <div className="absolute -top-14 left-0 z-30 flex items-center bg-white border border-slate-200 shadow-xl rounded-lg p-1 animate-fade-in-up select-none">
+      <div className="absolute -top-14 left-0 z-30 flex items-center bg-white border border-slate-200 shadow-lg rounded-lg p-1 animate-fade-in-up select-none">
           <div className="flex items-center mr-1 border-r border-slate-200 pr-1">
               <button className="p-2 hover:bg-slate-100 rounded text-slate-700" title="Change block type">
                   {block.type === 'heading' ? <Type size={18}/> : 
@@ -492,14 +498,21 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                   Preview <ExternalLink size={14} className="ml-1"/>
               </button>
               <button 
-                 onClick={() => onSave({
+                 onClick={() => {
+                   const content = blocksToMarkdown(blocks);
+                   const wordCount = content.trim().split(/\s+/).length;
+                   const readTime = `${Math.max(1, Math.ceil(wordCount / 200))} min read`;
+
+                   onSave({
                      id: initialPost?.id || Date.now().toString(),
                      ...docSettings,
-                     content: blocksToMarkdown(blocks),
+                     content,
                      author: initialPost?.author || { name: 'Admin', avatar: '', role: 'Editor' },
                      date: new Date().toLocaleDateString(),
+                     readTime: initialPost?.readTime || readTime,
                      seo: { seoScore: 85, focusKeyword: '', metaTitle: '', metaDescription: '' }
-                 })}
+                 });
+                }}
                  className="bg-blue-600 text-white font-medium text-sm px-4 py-2 rounded hover:bg-blue-700 transition-all shadow-sm"
               >
                  {docSettings.status === 'published' ? 'Update' : 'Publish'}
@@ -518,7 +531,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
           
           {/* 2. INSERTER PANEL */}
           {inserterOpen && (
-              <div className="absolute top-0 left-0 bottom-0 w-80 bg-white border-r border-gray-200 z-40 shadow-xl animate-fade-in-left overflow-y-auto">
+              <div className="absolute top-0 left-0 bottom-0 w-80 bg-white border-r border-gray-200 z-50 shadow-2xl overflow-y-auto">
                   <div className="p-4 border-b border-gray-100 flex justify-between items-center sticky top-0 bg-white z-10">
                       <h2 className="font-bold text-lg text-slate-800">Blocks</h2>
                       <button onClick={() => setInserterOpen(false)}><X size={20} className="text-slate-400 hover:text-slate-900"/></button>
@@ -528,7 +541,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                          <Search className="absolute left-3 top-2.5 text-slate-400" size={16}/>
                          <input className="w-full bg-slate-100 rounded px-3 py-2 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Search blocks..." />
                       </div>
-                      <h3 className="text-xs font-bold text-slate-500 uppercase mb-3 tracking-wide">Most Used</h3>
                       <BlockInserter />
                   </div>
               </div>
@@ -551,7 +563,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                    }
                 }}
               >
-                  
                   {/* Post Title */}
                   <div className="mb-8">
                     <textarea
@@ -598,10 +609,10 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                       {block.type === 'paragraph' && (
                                           <div className="relative">
                                             {isSelected && !block.content && (
-                                                <span className="absolute top-0 left-0 text-slate-400 pointer-events-none text-lg select-none">Type / to choose a block</span>
+                                                <span className="absolute top-0 left-0 text-slate-300 pointer-events-none text-lg select-none">Type / to choose a block</span>
                                             )}
                                             <textarea
-                                                ref={el => blockRefs.current[block.id] = el}
+                                                ref={el => { blockRefs.current[block.id] = el; }}
                                                 value={block.content}
                                                 onChange={(e) => {
                                                     updateBlock(block.id, { content: e.target.value });
@@ -619,7 +630,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                       {/* BLOCK: HEADING */}
                                       {block.type === 'heading' && (
                                           <textarea
-                                              ref={el => blockRefs.current[block.id] = el}
+                                              ref={el => { blockRefs.current[block.id] = el; }}
                                               value={block.content}
                                               onChange={(e) => {
                                                   updateBlock(block.id, { content: e.target.value });
@@ -642,7 +653,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                       {block.type === 'quote' && (
                                           <div className="border-l-4 border-black pl-4 my-6">
                                               <textarea
-                                                  ref={el => blockRefs.current[block.id] = el}
+                                                  ref={el => { blockRefs.current[block.id] = el; }}
                                                   value={block.content}
                                                   onChange={(e) => {
                                                       updateBlock(block.id, { content: e.target.value });
@@ -711,7 +722,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                          <div className="flex items-start pl-2">
                                             <span className="mr-3 mt-1.5 text-slate-800">•</span>
                                             <textarea
-                                                ref={el => blockRefs.current[block.id] = el}
+                                                ref={el => { blockRefs.current[block.id] = el; }}
                                                 value={block.content.replace(/^[-*]\s/, '')}
                                                 onChange={(e) => {
                                                     updateBlock(block.id, { content: `- ${e.target.value}` });
@@ -883,7 +894,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                          <div className="text-xs text-slate-400 mt-1">Configure specific settings for this block.</div>
                                       </div>
                                       
-                                      {/* Typography Controls */}
                                       {(blocks.find(b => b.id === selectedBlockId)?.type === 'paragraph' || blocks.find(b => b.id === selectedBlockId)?.type === 'heading') && (
                                          <Accordion title="Typography" defaultOpen>
                                              <div className="space-y-4">
@@ -916,7 +926,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                          </Accordion>
                                       )}
 
-                                      {/* Image Settings */}
                                       {blocks.find(b => b.id === selectedBlockId)?.type === 'image' && (
                                           <Accordion title="Image Settings" defaultOpen>
                                               <div className="space-y-3">
@@ -935,7 +944,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                           </Accordion>
                                       )}
                                       
-                                      {/* Heading Settings */}
                                       {blocks.find(b => b.id === selectedBlockId)?.type === 'heading' && (
                                           <Accordion title="Heading Settings" defaultOpen>
                                               <div>
