@@ -1,10 +1,19 @@
 import { GoogleGenAI } from "@google/genai";
 import { AIStrategyRequest } from '../types';
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Initialize lazily to avoid top-level process.env access issues during import
+let aiClient: GoogleGenAI | null = null;
+
+const getAIClient = () => {
+  if (!aiClient) {
+    aiClient = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  }
+  return aiClient;
+};
 
 export const generateEsportsStrategy = async (request: AIStrategyRequest): Promise<string> => {
   try {
+    const ai = getAIClient();
     const prompt = `
       You are a world-class esports coach and analyst. 
       Game: ${request.game}
