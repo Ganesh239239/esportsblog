@@ -1,12 +1,9 @@
 import React, { useState, useEffect, useRef, KeyboardEvent } from 'react';
 import { Category, BlogPost } from '../types';
-import { generateBlogPost } from '../services/geminiService';
 import { 
-  X, Wand2, Image as ImageIcon, Search, BarChart2, CheckCircle, XCircle, 
-  ChevronDown, Settings, MoreVertical, Undo, Redo, Plus, AlignLeft, Info,
+  X, Image as ImageIcon, Search, ChevronDown, Settings, Undo, Redo, Plus, AlignLeft,
   Type, Quote, List, Trash2, ArrowUp, ArrowDown, Bold, Italic, Link as LinkIcon,
-  AlignCenter, AlignRight, GripVertical, MoreHorizontal, FileText, Globe, Calendar,
-  Check
+  AlignCenter, Check
 } from 'lucide-react';
 
 interface PostEditorProps {
@@ -128,13 +125,17 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   }, [activeBlockId]);
 
   // Auto-resize textareas
+  const autoResizeTextarea = (element: HTMLElement | null) => {
+    if (element) {
+      element.style.height = 'auto';
+      element.style.height = element.scrollHeight + 'px';
+    }
+  };
+
   useEffect(() => {
      blocks.forEach(block => {
         const el = blockRefs.current[block.id];
-        if (el && (block.type === 'paragraph' || block.type === 'quote' || block.type === 'list')) {
-           el.style.height = 'auto';
-           el.style.height = el.scrollHeight + 'px';
-        }
+        autoResizeTextarea(el);
      });
   }, [blocks]);
 
@@ -187,7 +188,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
        } else if (newBlocks.length > 0) {
           setActiveBlockId(newBlocks[0].id);
        } else {
-         // Don't delete the last block, just clear it
          return [{ id: generateId(), type: 'paragraph', content: '' }];
        }
        return newBlocks;
@@ -206,7 +206,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
        [newBlocks[index], newBlocks[swapIndex]] = [newBlocks[swapIndex], newBlocks[index]];
        return newBlocks;
     });
-    // Keep focus
     setTimeout(() => {
        const el = blockRefs.current[id];
        if(el) el.focus();
@@ -287,7 +286,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     const text = el.value;
     
     const selected = text.substring(start, end);
-    // If no text selected, insert the raw url, otherwise make it a markdown link
     const linkText = selected || 'link';
     const newContent = `${text.substring(0, start)}[${linkText}](${url})${text.substring(end)}`;
     
@@ -400,36 +398,34 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                         <List size={20} className="mr-3 text-gray-500"/> <span className="text-sm font-medium">List</span>
                      </button>
                   </div>
-                  <div className="mb-2 text-xs font-bold text-gray-500 uppercase">Media</div>
-                  <div className="grid grid-cols-2 gap-2">
-                     <button onClick={() => addBlock('image')} className="flex items-center p-3 hover:bg-gray-50 rounded text-gray-700 border border-transparent hover:border-gray-200 text-left">
-                        <ImageIcon size={20} className="mr-3 text-gray-500"/> <span className="text-sm font-medium">Image</span>
-                     </button>
-                  </div>
                </div>
             </div>
          )}
 
          {/* 2. EDITOR CANVAS */}
          <div className="flex-grow overflow-y-auto custom-scrollbar bg-[#f0f0f1] flex justify-center perspective-1000" onClick={() => { setInserterOpen(false); setTransformMenuOpen(false); }}>
-            <div className="w-full max-w-[840px] my-8 mx-4 md:mx-auto bg-white min-h-[calc(100vh-100px)] shadow-sm px-12 py-16 animate-fade-in-up transition-all relative">
+            <div className="w-full max-w-[720px] my-8 mx-4 md:mx-auto bg-white min-h-[calc(100vh-100px)] shadow-sm px-8 md:px-16 py-16 animate-fade-in-up transition-all relative">
                
-               <input 
-                  type="text" 
+               <textarea
                   placeholder="Add title"
-                  className="w-full text-4xl font-serif font-bold text-gray-900 placeholder-gray-400 border-none focus:ring-0 p-0 mb-8 bg-transparent"
+                  className="w-full text-4xl font-serif font-bold text-gray-900 placeholder-gray-400 border-none focus:ring-0 outline-none p-0 mb-8 bg-transparent resize-none overflow-hidden appearance-none"
                   value={formData.title}
-                  onChange={(e) => setFormData({...formData, title: e.target.value})}
+                  onChange={(e) => {
+                     setFormData({...formData, title: e.target.value});
+                     autoResizeTextarea(e.target);
+                  }}
+                  rows={1}
+                  style={{ height: 'auto', minHeight: '3rem' }}
                />
 
                <div className="space-y-4">
                   {blocks.map((block, index) => (
                      <div key={block.id} className="relative group">
                         
-                        {/* BLOCK FLOATING TOOLBAR (Gutenberg Style) */}
+                        {/* BLOCK FLOATING TOOLBAR */}
                         {activeBlockId === block.id && (
                            <div className="absolute -top-14 left-0 bg-white shadow-xl border border-gray-200 rounded flex items-center p-1 z-50 animate-fade-in-up select-none">
-                              {/* Transform Menu Trigger */}
+                              {/* Transform Menu */}
                               <div className="relative">
                                  <button 
                                     className="p-1.5 hover:bg-gray-100 rounded text-gray-700 border-r border-gray-200 mr-1" 
@@ -455,7 +451,6 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                               </div>
                               <div className="w-px h-4 bg-gray-200 mx-1"></div>
                               
-                              {/* Block Specific Toolbar Items */}
                               {block.type === 'heading' && (
                                  <div className="flex items-center">
                                     <button onClick={() => updateBlockSettings(block.id, { level: 2 })} className={`px-2 py-1 text-xs font-bold rounded ${block.settings?.level === 2 ? 'bg-black text-white' : 'hover:bg-gray-50 text-gray-700'}`}>H2</button>
@@ -488,41 +483,53 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                  <textarea
                                     ref={el => blockRefs.current[block.id] = el}
                                     value={block.content}
-                                    onChange={(e) => updateBlock(block.id, { content: e.target.value })}
+                                    onChange={(e) => {
+                                       updateBlock(block.id, { content: e.target.value });
+                                       autoResizeTextarea(e.target);
+                                    }}
                                     onKeyDown={(e) => handleKeyDown(e, block.id)}
-                                    placeholder="Type / to choose a block"
-                                    className={`w-full resize-none border-none focus:ring-0 bg-transparent text-gray-800 leading-relaxed p-0 overflow-hidden ${fontSizeClass(block.settings?.fontSize)} text-${block.settings?.align || 'left'}`}
+                                    placeholder={activeBlockId === block.id && !block.content ? "Type / to choose a block" : ""}
+                                    className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-gray-800 leading-relaxed p-0 m-0 overflow-hidden appearance-none ${fontSizeClass(block.settings?.fontSize)} text-${block.settings?.align || 'left'}`}
+                                    rows={1}
                                  />
                               </div>
                            )}
                            
                            {block.type === 'heading' && (
-                              <input
+                              <textarea
                                  ref={el => blockRefs.current[block.id] = el}
                                  value={block.content}
-                                 onChange={(e) => updateBlock(block.id, { content: e.target.value })}
+                                 onChange={(e) => {
+                                    updateBlock(block.id, { content: e.target.value });
+                                    autoResizeTextarea(e.target);
+                                 }}
                                  onKeyDown={(e) => handleKeyDown(e, block.id)}
-                                 className={`w-full border-none focus:ring-0 bg-transparent font-bold text-gray-900 p-0 text-${block.settings?.align || 'left'} ${block.settings?.level === 2 ? 'text-3xl mt-6 mb-3' : 'text-2xl mt-4 mb-2'}`}
+                                 className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent font-bold text-gray-900 p-0 m-0 overflow-hidden appearance-none text-${block.settings?.align || 'left'} ${block.settings?.level === 2 ? 'text-4xl mt-8 mb-4 leading-tight' : 'text-3xl mt-6 mb-3 leading-tight'}`}
                                  placeholder="Heading"
+                                 rows={1}
                               />
                            )}
 
                            {block.type === 'quote' && (
-                              <div className="flex">
-                                 <div className="w-1 bg-black mr-4 self-stretch"></div>
+                              <div className="flex my-4">
+                                 <div className="w-1 bg-black mr-4 self-stretch rounded"></div>
                                  <textarea
                                     ref={el => blockRefs.current[block.id] = el}
                                     value={block.content}
-                                    onChange={(e) => updateBlock(block.id, { content: e.target.value })}
+                                    onChange={(e) => {
+                                       updateBlock(block.id, { content: e.target.value });
+                                       autoResizeTextarea(e.target);
+                                    }}
                                     onKeyDown={(e) => handleKeyDown(e, block.id)}
-                                    className={`w-full resize-none border-none focus:ring-0 bg-transparent text-gray-600 italic text-xl p-0 overflow-hidden text-${block.settings?.align || 'left'}`}
+                                    className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-gray-600 italic text-xl p-0 m-0 overflow-hidden appearance-none text-${block.settings?.align || 'left'}`}
                                     placeholder="Quote..."
+                                    rows={1}
                                  />
                               </div>
                            )}
 
                            {block.type === 'image' && (
-                              <div className="bg-gray-50 rounded border border-gray-200 p-1">
+                              <div className="bg-gray-50 rounded border border-gray-200 p-1 my-4">
                                  {block.content ? (
                                     <div className="relative">
                                        <img src={block.content} className="max-w-full h-auto mx-auto rounded" />
@@ -536,7 +543,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                                        </div>
                                        <input 
                                           ref={el => blockRefs.current[block.id] = el}
-                                          className="bg-white border border-gray-300 rounded px-2 py-1 text-xs w-64 mx-auto block"
+                                          className="bg-white border border-gray-300 rounded px-2 py-1 text-xs w-64 mx-auto block focus:ring-2 focus:ring-blue-500 outline-none"
                                           placeholder="Or paste URL"
                                           onChange={(e) => updateBlock(block.id, { content: e.target.value })}
                                           onKeyDown={(e) => handleKeyDown(e, block.id)}
@@ -548,14 +555,18 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
                            )}
 
                            {block.type === 'list' && (
-                              <div className="flex items-start pl-4">
-                                 <span className="mr-2 mt-2 text-black text-lg">•</span>
+                              <div className="flex items-start pl-2 mb-2">
+                                 <span className="mr-3 text-black text-xl leading-none mt-1">•</span>
                                  <textarea
                                     ref={el => blockRefs.current[block.id] = el}
                                     value={block.content.replace(/^[-*]\s/, '')}
-                                    onChange={(e) => updateBlock(block.id, { content: `- ${e.target.value}` })}
+                                    onChange={(e) => {
+                                       updateBlock(block.id, { content: `- ${e.target.value}` });
+                                       autoResizeTextarea(e.target);
+                                    }}
                                     onKeyDown={(e) => handleKeyDown(e, block.id)}
-                                    className={`w-full resize-none border-none focus:ring-0 bg-transparent text-gray-800 leading-relaxed p-0 overflow-hidden ${fontSizeClass(block.settings?.fontSize)}`}
+                                    className={`w-full resize-none border-none focus:ring-0 outline-none bg-transparent text-gray-800 leading-relaxed p-0 m-0 overflow-hidden appearance-none ${fontSizeClass(block.settings?.fontSize)}`}
+                                    rows={1}
                                  />
                               </div>
                            )}
