@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, KeyboardEvent } from 'react';
 import { Category, BlogPost } from '../types';
+import { generateBlogPost } from '../services/geminiService';
 import { 
   X, Image as ImageIcon, Search, ChevronDown, Settings, Undo, Redo, Plus, AlignLeft,
   Type, Quote, List, Trash2, ArrowUp, ArrowDown, Bold, Italic, Link as LinkIcon,
@@ -168,6 +169,7 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
   // Block State
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
   
   // UI State
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -270,9 +272,48 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
     });
   };
 
-  const handleKeyDown = (e: KeyboardEvent, block: Block) => {
+  const handleKeyDown = async (e: KeyboardEvent, block: Block) => {
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
+
+        // AI Generation Trigger
+        if (block.content.startsWith('//')) {
+           const topic = block.content.substring(2).trim();
+           if (topic) {
+              setIsGenerating(true);
+              try {
+                // Determine game/category based on existing content or defaults
+                const game = "Esports";
+                const generatedPost = await generateBlogPost(topic, game, docSettings.category);
+
+                if (generatedPost) {
+                   setDocSettings(prev => ({
+                      ...prev,
+                      title: generatedPost.title || prev.title,
+                      excerpt: generatedPost.excerpt || prev.excerpt,
+                      readTime: generatedPost.readTime || prev.readTime
+                   }));
+
+                   if (generatedPost.content) {
+                      const newBlocks = parseMarkdownToBlocks(generatedPost.content);
+                      setBlocks(prev => {
+                         const idx = prev.findIndex(b => b.id === block.id);
+                         const copy = [...prev];
+                         copy.splice(idx, 1, ...newBlocks);
+                         return copy;
+                      });
+                   }
+                }
+              } catch (error) {
+                console.error("AI Generation failed:", error);
+                alert("Failed to generate content. Please try again.");
+              } finally {
+                setIsGenerating(false);
+              }
+              return;
+           }
+        }
+
         const el = e.currentTarget as HTMLTextAreaElement;
         const start = el.selectionStart;
         
@@ -461,6 +502,11 @@ export const PostEditor: React.FC<PostEditorProps> = ({ initialPost, onClose, on
           </div>
 
           <div className="flex items-center space-x-3">
+              {isGenerating && (
+                <div className="flex items-center text-esports-secondary text-xs font-bold animate-pulse mr-2">
+                   <Sparkles size={14} className="mr-1" /> Generating...
+                </div>
+              )}
               <span className="text-xs font-medium text-slate-400 hidden md:block">Saved</span>
               
               <button className="w-9 h-9 flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><Monitor size={18}/></button>
